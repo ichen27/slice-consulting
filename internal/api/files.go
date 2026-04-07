@@ -129,6 +129,40 @@ func (h *FileHandler) DeleteFile(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *FileHandler) UploadFile(w http.ResponseWriter, r *http.Request) {
+	filePath := extractFilePath(r)
+	filePath = strings.TrimSuffix(filePath, "/upload")
+
+	r.ParseMultipartForm(50 << 20)
+
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		http.Error(w, `{"error":"no file in request"}`, http.StatusBadRequest)
+		return
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(file)
+	if err != nil {
+		http.Error(w, `{"error":"failed to read file"}`, http.StatusBadRequest)
+		return
+	}
+
+	etag, err := h.fs.WriteFile(filePath, data, "")
+	if err != nil {
+		if err == store.ErrInvalidPath {
+			http.Error(w, `{"error":"invalid path"}`, http.StatusBadRequest)
+			return
+		}
+		http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("ETag", etag)
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(map[string]string{"etag": etag, "path": filePath})
+}
+
 func (h *FileHandler) ListFiles(w http.ResponseWriter, r *http.Request) {
 	dirPath := extractFilePath(r)
 

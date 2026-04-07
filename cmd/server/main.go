@@ -101,6 +101,7 @@ func main() {
 			}
 			fileHandler.ReadFile(w, r)
 		})
+		r.Post("/files/*/upload", fileHandler.UploadFile)
 		r.Post("/files/*", fileHandler.CreateFile)
 		r.Put("/files/*", fileHandler.UpdateFile)
 		r.Delete("/files/*", fileHandler.DeleteFile)

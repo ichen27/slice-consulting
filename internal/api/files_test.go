@@ -1,9 +1,12 @@
 package api
 
 import (
+	"bytes"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -116,5 +119,31 @@ func TestUpdateLockedFileReturns409(t *testing.T) {
 
 	if rec.Code != http.StatusConflict {
 		t.Errorf("expected 409 for locked file, got %d", rec.Code)
+	}
+}
+
+func TestUploadFile(t *testing.T) {
+	h, jwt, root := setupTestFileHandler(t)
+	mw := auth.NewMiddleware(jwt, nil)
+
+	var buf bytes.Buffer
+	writer := multipart.NewWriter(&buf)
+	part, _ := writer.CreateFormFile("file", "article.pdf")
+	part.Write([]byte("fake pdf content"))
+	writer.Close()
+
+	req := httptest.NewRequest("POST", "/api/files/users/u1/raw/articles/article.pdf/upload", &buf)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	addAuth(req, jwt, "u1")
+	rec := httptest.NewRecorder()
+	mw.RequireAuth(http.HandlerFunc(h.UploadFile)).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	fullPath := root + "/users/u1/raw/articles/article.pdf"
+	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
+		t.Error("uploaded file not found on disk")
 	}
 }
