@@ -4,18 +4,64 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
+
+	"slice-consulting/internal/api"
+	"slice-consulting/internal/auth"
+	"slice-consulting/internal/db"
+	"slice-consulting/internal/store"
+	"slice-consulting/internal/ws"
 )
 
 func main() {
+	port := envOr("PORT", "8080")
+	dataDir := envOr("DATA_DIR", "./data")
+	dbPath := envOr("DB_PATH", "./slice.db")
+	jwtSecret := envOr("JWT_SECRET", "change-me-in-production-at-least-32!")
+
+	database, err := db.Open(dbPath)
+	if err != nil {
+		log.Fatalf("Failed to open database: %v", err)
+	}
+	defer database.Close()
+
+	filesystem := store.NewFilesystem(dataDir)
+	sessions := store.NewSessionTracker(30 * time.Second)
+	jwtService := auth.NewJWTService(jwtSecret, 15*time.Minute)
+	authMw := auth.NewMiddleware(jwtService, database.DB)
+	relay := ws.NewRelay(sessions)
+
+	fileHandler := api.NewFileHandler(filesystem, sessions)
+
+	go func() {
+		ticker := time.NewTicker(10 * time.Second)
+		defer ticker.Stop()
+		for range ticker.C {
+			cleaned := sessions.CleanupStale()
+			for _, filePath := range cleaned {
+				filesystem.RemoveLockfile(filePath)
+				log.Printf("Cleaned up stale session for %s", filePath)
+			}
+		}
+	}()
+
+	oauthSvc := auth.NewOAuthService(auth.OAuthConfig{
+		GoogleClientID:     envOr("GOOGLE_CLIENT_ID", ""),
+		GoogleClientSecret: envOr("GOOGLE_CLIENT_SECRET", ""),
+		GitHubClientID:     envOr("GITHUB_CLIENT_ID", ""),
+		GitHubClientSecret: envOr("GITHUB_CLIENT_SECRET", ""),
+		RedirectBaseURL:    envOr("BASE_URL", "http://localhost:"+port),
+	})
+
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:5173"},
+		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:" + port},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Authorization", "Content-Type", "If-Match"},
 		ExposedHeaders:   []string{"ETag"},
@@ -26,10 +72,49 @@ func main() {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	r.Get("/api/auth/google/login", func(w http.ResponseWriter, r *http.Request) {
+		state := r.URL.Query().Get("state")
+		http.Redirect(w, r, oauthSvc.GoogleLoginURL(state), http.StatusTemporaryRedirect)
+	})
+	r.Get("/api/auth/github/login", func(w http.ResponseWriter, r *http.Request) {
+		state := r.URL.Query().Get("state")
+		http.Redirect(w, r, oauthSvc.GitHubLoginURL(state), http.StatusTemporaryRedirect)
+	})
+
+	r.Get("/ws", relay.HandleWebSocket)
+
+	r.Route("/api", func(r chi.Router) {
+		r.Use(authMw.RequireAuth)
+
+		r.Get("/files/*", func(w http.ResponseWriter, r *http.Request) {
+			path := chi.URLParam(r, "*")
+			if path == "" || path == "/" {
+				fileHandler.ListFiles(w, r)
+				return
+			}
+			if len(path) > 7 && path[len(path)-7:] == "/status" {
+				fileHandler.FileStatus(w, r)
+				return
+			}
+			fileHandler.ReadFile(w, r)
+		})
+		r.Post("/files/*", fileHandler.CreateFile)
+		r.Put("/files/*", fileHandler.UpdateFile)
+		r.Delete("/files/*", fileHandler.DeleteFile)
+	})
+
+	webDir := envOr("WEB_DIR", "./web/dist")
+	if _, err := os.Stat(webDir); err == nil {
+		r.Handle("/*", http.FileServer(http.Dir(webDir)))
 	}
+
 	log.Printf("Slice Consulting server starting on :%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, r))
+}
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
 }
