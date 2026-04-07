@@ -15,6 +15,7 @@ import (
 	"slice-consulting/internal/api"
 	"slice-consulting/internal/auth"
 	"slice-consulting/internal/db"
+	"slice-consulting/internal/graph"
 	"slice-consulting/internal/mcp"
 	"slice-consulting/internal/search"
 	"slice-consulting/internal/store"
@@ -123,6 +124,21 @@ func main() {
 		r.Post("/files/*", fileHandler.CreateFile)
 		r.Put("/files/*", fileHandler.UpdateFile)
 		r.Delete("/files/*", fileHandler.DeleteFile)
+
+		graphBuilder := graph.NewBuilder(dataDir)
+		r.Get("/graph", func(w http.ResponseWriter, r *http.Request) {
+			scope := r.URL.Query().Get("scope")
+			if scope == "" {
+				scope = "."
+			}
+			g, err := graphBuilder.Build(scope)
+			if err != nil {
+				http.Error(w, `{"error":"graph build failed"}`, http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(g)
+		})
 
 		r.Get("/search", func(w http.ResponseWriter, r *http.Request) {
 			query := r.URL.Query().Get("q")

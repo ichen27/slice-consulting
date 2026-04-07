@@ -1,0 +1,88 @@
+package graph
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func mkFile(t *testing.T, root, relPath, content string) {
+	t.Helper()
+	full := filepath.Join(root, relPath)
+	os.MkdirAll(filepath.Dir(full), 0755)
+	os.WriteFile(full, []byte(content), 0644)
+}
+
+func TestBuildGraphWithLinks(t *testing.T) {
+	root := t.TempDir()
+
+	mkFile(t, root, "users/u1/wiki/concepts/attention.md",
+		"# Attention\n\nSee also [Transformer](transformer.md) for how attention is used.\n")
+	mkFile(t, root, "users/u1/wiki/concepts/transformer.md",
+		"# Transformer\n\nUses [Attention](attention.md) mechanism.\n")
+	mkFile(t, root, "users/u1/wiki/concepts/rnn.md",
+		"# RNN\n\nOlder architecture, no links to others.\n")
+
+	builder := NewBuilder(root)
+	g, err := builder.Build("users/u1/wiki")
+	if err != nil {
+		t.Fatalf("Build failed: %v", err)
+	}
+
+	if len(g.Nodes) != 3 {
+		t.Errorf("expected 3 nodes, got %d", len(g.Nodes))
+	}
+
+	if len(g.Edges) != 2 {
+		t.Errorf("expected 2 edges (attention->transformer, transformer->attention), got %d", len(g.Edges))
+	}
+
+	// Check that nodes have labels from headings
+	for _, n := range g.Nodes {
+		if n.Label == "" {
+			t.Errorf("node %s has empty label", n.ID)
+		}
+		if n.Group == "" {
+			t.Errorf("node %s has empty group", n.ID)
+		}
+	}
+}
+
+func TestBuildGraphNoLinks(t *testing.T) {
+	root := t.TempDir()
+
+	mkFile(t, root, "users/u1/wiki/concepts/solo.md",
+		"# Solo Note\n\nNo links here.\n")
+
+	builder := NewBuilder(root)
+	g, err := builder.Build("users/u1/wiki")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(g.Nodes) != 1 {
+		t.Errorf("expected 1 node, got %d", len(g.Nodes))
+	}
+	if len(g.Edges) != 0 {
+		t.Errorf("expected 0 edges, got %d", len(g.Edges))
+	}
+}
+
+func TestBuildGraphIgnoresExternalLinks(t *testing.T) {
+	root := t.TempDir()
+
+	mkFile(t, root, "users/u1/wiki/concepts/test.md",
+		"# Test\n\n[Google](https://google.com) and [local](other.md)\n")
+	mkFile(t, root, "users/u1/wiki/concepts/other.md",
+		"# Other\n\nJust a file.\n")
+
+	builder := NewBuilder(root)
+	g, err := builder.Build("users/u1/wiki")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(g.Edges) != 1 {
+		t.Errorf("expected 1 edge (test->other only, not external), got %d", len(g.Edges))
+	}
+}
