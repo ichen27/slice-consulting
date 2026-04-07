@@ -117,3 +117,18 @@ export async function fileStatus(path: string): Promise<FileStatus> {
   if (!res.ok) throw new Error(`Failed to get file status: ${res.status}`)
   return res.json()
 }
+
+export interface SearchResult {
+  path: string
+  snippet: string
+  line: number
+  score: number
+}
+
+export async function searchFiles(query: string, scope?: string): Promise<SearchResult[]> {
+  const params = new URLSearchParams({ q: query })
+  if (scope) params.set('scope', scope)
+  const resp = await apiFetch(`/api/search?${params}`)
+  if (!resp.ok) throw new Error(`Search failed: ${resp.status}`)
+  return resp.json()
+}
