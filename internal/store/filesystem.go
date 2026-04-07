@@ -1,0 +1,185 @@
+package store
+
+import (
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+var (
+	ErrETagMismatch = errors.New("ETag mismatch")
+	ErrInvalidPath  = errors.New("invalid path")
+	ErrNotFound     = errors.New("file not found")
+)
+
+type FileEntry struct {
+	Path  string `json:"path"`
+	Name  string `json:"name"`
+	IsDir bool   `json:"is_dir"`
+}
+
+type Filesystem struct {
+	root string
+}
+
+func NewFilesystem(root string) *Filesystem {
+	return &Filesystem{root: root}
+}
+
+func (f *Filesystem) resolvePath(relPath string) (string, error) {
+	cleaned := filepath.Clean(relPath)
+	if strings.HasPrefix(cleaned, "..") || filepath.IsAbs(cleaned) {
+		return "", ErrInvalidPath
+	}
+	full := filepath.Join(f.root, cleaned)
+	if !strings.HasPrefix(full, f.root) {
+		return "", ErrInvalidPath
+	}
+	return full, nil
+}
+
+func computeETag(data []byte) string {
+	h := sha256.Sum256(data)
+	return fmt.Sprintf(`"%x"`, h[:8])
+}
+
+func (f *Filesystem) ReadFile(relPath string) ([]byte, string, error) {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return nil, "", err
+	}
+
+	data, err := os.ReadFile(full)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, "", ErrNotFound
+		}
+		return nil, "", err
+	}
+
+	return data, computeETag(data), nil
+}
+
+func (f *Filesystem) WriteFile(relPath string, data []byte, ifMatch string) (string, error) {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return "", err
+	}
+
+	if ifMatch != "" {
+		existing, err := os.ReadFile(full)
+		if err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+		if err == nil {
+			currentETag := computeETag(existing)
+			if currentETag != ifMatch {
+				return "", ErrETagMismatch
+			}
+		}
+	}
+
+	dir := filepath.Dir(full)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return "", err
+	}
+
+	if err := os.WriteFile(full, data, 0644); err != nil {
+		return "", err
+	}
+
+	return computeETag(data), nil
+}
+
+func (f *Filesystem) DeleteFile(relPath string) error {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return err
+	}
+	return os.Remove(full)
+}
+
+func (f *Filesystem) ListFiles(relDir string) ([]FileEntry, error) {
+	full, err := f.resolvePath(relDir)
+	if err != nil {
+		return nil, err
+	}
+
+	var entries []FileEntry
+	err = filepath.WalkDir(full, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == full {
+			return nil
+		}
+		name := d.Name()
+		if strings.HasPrefix(name, ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+
+		if d.IsDir() {
+			return nil
+		}
+
+		rel, _ := filepath.Rel(full, path)
+		entries = append(entries, FileEntry{
+			Path:  filepath.Join(relDir, rel),
+			Name:  name,
+			IsDir: false,
+		})
+		return nil
+	})
+	return entries, err
+}
+
+func (f *Filesystem) CreateLockfile(relPath string) error {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return err
+	}
+
+	dir := filepath.Dir(full)
+	name := filepath.Base(full)
+	lockPath := filepath.Join(dir, "."+name+".lock")
+
+	file, err := os.Create(lockPath)
+	if err != nil {
+		return err
+	}
+	return file.Close()
+}
+
+func (f *Filesystem) RemoveLockfile(relPath string) error {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return err
+	}
+
+	dir := filepath.Dir(full)
+	name := filepath.Base(full)
+	lockPath := filepath.Join(dir, "."+name+".lock")
+
+	return os.Remove(lockPath)
+}
+
+func (f *Filesystem) IsLocked(relPath string) bool {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return false
+	}
+
+	dir := filepath.Dir(full)
+	name := filepath.Base(full)
+	lockPath := filepath.Join(dir, "."+name+".lock")
+
+	_, err = os.Stat(lockPath)
+	return err == nil
+}
