@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"slice-consulting/internal/api"
 	"slice-consulting/internal/auth"
 	"slice-consulting/internal/db"
+	"slice-consulting/internal/search"
 	"slice-consulting/internal/store"
 	"slice-consulting/internal/ws"
 )
@@ -36,6 +38,7 @@ func main() {
 	relay := ws.NewRelay(sessions)
 
 	fileHandler := api.NewFileHandler(filesystem, sessions)
+	searchSvc := search.New(dataDir)
 
 	go func() {
 		ticker := time.NewTicker(10 * time.Second)
@@ -101,6 +104,24 @@ func main() {
 		r.Post("/files/*", fileHandler.CreateFile)
 		r.Put("/files/*", fileHandler.UpdateFile)
 		r.Delete("/files/*", fileHandler.DeleteFile)
+
+		r.Get("/search", func(w http.ResponseWriter, r *http.Request) {
+			query := r.URL.Query().Get("q")
+			scope := r.URL.Query().Get("scope")
+			if scope == "" {
+				scope = "."
+			}
+			results, err := searchSvc.Search(query, scope)
+			if err != nil {
+				http.Error(w, `{"error":"search failed"}`, http.StatusInternalServerError)
+				return
+			}
+			if results == nil {
+				results = []search.Result{}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(results)
+		})
 	})
 
 	webDir := envOr("WEB_DIR", "./web/dist")
