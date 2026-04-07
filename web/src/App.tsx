@@ -1,7 +1,8 @@
 import { useState } from 'react'
 
 export function App() {
-  const [currentFile, setCurrentFile] = useState<string | null>(null)
+  const [currentFile, _setCurrentFile] = useState<string | null>(null)
+  void _setCurrentFile
 
   return (
     <div style={{ display: 'flex', height: '100vh' }}>
