@@ -125,3 +125,38 @@ func TestDeleteFile(t *testing.T) {
 		t.Error("expected error reading deleted file")
 	}
 }
+
+func TestInitVault(t *testing.T) {
+	root := t.TempDir()
+	fs := NewFilesystem(root)
+
+	err := fs.InitVault("users/u1")
+	if err != nil {
+		t.Fatalf("InitVault failed: %v", err)
+	}
+
+	dirs := []string{
+		"users/u1/raw/articles",
+		"users/u1/raw/papers",
+		"users/u1/raw/images",
+		"users/u1/wiki/concepts",
+		"users/u1/wiki/summaries",
+		"users/u1/wiki/connections",
+		"users/u1/output/queries",
+		"users/u1/output/reports",
+	}
+	for _, d := range dirs {
+		full := filepath.Join(root, d)
+		info, err := os.Stat(full)
+		if os.IsNotExist(err) {
+			t.Errorf("directory %s not created", d)
+		} else if !info.IsDir() {
+			t.Errorf("%s is not a directory", d)
+		}
+	}
+
+	indexPath := filepath.Join(root, "users/u1/wiki/_index.md")
+	if _, err := os.Stat(indexPath); os.IsNotExist(err) {
+		t.Error("_index.md not created")
+	}
+}

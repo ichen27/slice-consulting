@@ -183,3 +183,34 @@ func (f *Filesystem) IsLocked(relPath string) bool {
 	_, err = os.Stat(lockPath)
 	return err == nil
 }
+
+func (f *Filesystem) InitVault(vaultPath string) error {
+	dirs := []string{
+		"raw/articles",
+		"raw/papers",
+		"raw/images",
+		"raw/repos",
+		"wiki/concepts",
+		"wiki/summaries",
+		"wiki/connections",
+		"output/queries",
+		"output/reports",
+	}
+
+	for _, d := range dirs {
+		full := filepath.Join(f.root, vaultPath, d)
+		if err := os.MkdirAll(full, 0755); err != nil {
+			return fmt.Errorf("create dir %s: %w", d, err)
+		}
+	}
+
+	indexPath := filepath.Join(f.root, vaultPath, "wiki/_index.md")
+	if _, err := os.Stat(indexPath); os.IsNotExist(err) {
+		content := "# Knowledge Base Index\n\n_This index is auto-maintained by LLM agents. Do not edit manually._\n\n## Concepts\n\n_(no articles yet)_\n\n## Summaries\n\n_(no summaries yet)_\n"
+		if err := os.WriteFile(indexPath, []byte(content), 0644); err != nil {
+			return fmt.Errorf("create _index.md: %w", err)
+		}
+	}
+
+	return nil
+}
