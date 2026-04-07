@@ -18,52 +18,69 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
       height: '100vh',
     }}>
       <div style={{ padding: 16, borderBottom: '1px solid #e0e0e0' }}>
-        <h2 style={{ fontSize: 16, marginBottom: 4 }}>Slice Consulting</h2>
+        <h2 style={{ fontSize: 16, margin: 0 }}>Slice Consulting</h2>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: 12 }}>
-        <div style={{ marginBottom: 20 }}>
-          <h3 style={{ fontSize: 12, textTransform: 'uppercase', color: '#888', marginBottom: 8, letterSpacing: 0.5 }}>
-            My Vault
-          </h3>
-          <FileTree root="vault" onSelectFile={onSelectFile} selectedFile={selectedFile} />
-        </div>
+      <div style={{ flex: 1, overflowY: 'auto', padding: '8px 12px' }}>
+        {user && (
+          <>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', marginTop: 8, marginBottom: 4 }}>
+              My Vault
+            </div>
+            <FileTree
+              rootPath={`users/${user.id}/wiki`}
+              label="Wiki"
+              onSelect={onSelectFile}
+              selectedPath={selectedFile}
+            />
+            <FileTree
+              rootPath={`users/${user.id}/raw`}
+              label="Sources"
+              onSelect={onSelectFile}
+              selectedPath={selectedFile}
+            />
+            <FileTree
+              rootPath={`users/${user.id}/output`}
+              label="Output"
+              onSelect={onSelectFile}
+              selectedPath={selectedFile}
+            />
+          </>
+        )}
 
-        <div>
-          <h3 style={{ fontSize: 12, textTransform: 'uppercase', color: '#888', marginBottom: 8, letterSpacing: 0.5 }}>
-            Shared Spaces
-          </h3>
-          <FileTree root="shared" onSelectFile={onSelectFile} selectedFile={selectedFile} />
+        <div style={{ fontSize: 11, fontWeight: 700, color: '#999', textTransform: 'uppercase', marginTop: 16, marginBottom: 4 }}>
+          Shared Spaces
         </div>
+        <FileTree
+          rootPath="shared"
+          label="All Spaces"
+          onSelect={onSelectFile}
+          selectedPath={selectedFile}
+        />
       </div>
 
-      {user && (
-        <div style={{
-          padding: 12,
-          borderTop: '1px solid #e0e0e0',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
-          <div style={{ fontSize: 13 }}>
-            <div style={{ fontWeight: 500 }}>{user.name}</div>
-            <div style={{ color: '#888', fontSize: 11 }}>{user.email}</div>
-          </div>
-          <button
-            onClick={logout}
-            style={{
-              padding: '4px 8px',
-              fontSize: 12,
-              border: '1px solid #ddd',
-              borderRadius: 4,
-              background: '#fff',
-              cursor: 'pointer',
-            }}
-          >
-            Logout
-          </button>
-        </div>
-      )}
+      <div style={{
+        padding: 12,
+        borderTop: '1px solid #e0e0e0',
+        fontSize: 13,
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+      }}>
+        <span>{user?.email}</span>
+        <button
+          onClick={logout}
+          style={{
+            background: 'none',
+            border: 'none',
+            color: '#888',
+            cursor: 'pointer',
+            fontSize: 13,
+          }}
+        >
+          Logout
+        </button>
+      </div>
     </aside>
   )
 }

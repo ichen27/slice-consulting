@@ -3,59 +3,85 @@ import { listFiles } from '../api/client'
 import type { FileEntry } from '../types'
 
 interface FileTreeProps {
-  root: string
-  onSelectFile: (path: string) => void
-  selectedFile: string | null
+  rootPath: string
+  label?: string
+  onSelect: (path: string) => void
+  selectedPath: string | null
 }
 
-export function FileTree({ root, onSelectFile, selectedFile }: FileTreeProps) {
+export function FileTree({ rootPath, label, onSelect, selectedPath }: FileTreeProps) {
   const [entries, setEntries] = useState<FileEntry[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [expanded, setExpanded] = useState(true)
 
   useEffect(() => {
     setLoading(true)
-    listFiles(root)
+    listFiles(rootPath)
       .then(setEntries)
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
-  }, [root])
-
-  if (loading) return <div style={{ fontSize: 12, color: '#999', padding: '4px 0' }}>Loading...</div>
-  if (error) return <div style={{ fontSize: 12, color: '#c00', padding: '4px 0' }}>{error}</div>
-  if (entries.length === 0) return <div style={{ fontSize: 12, color: '#999', padding: '4px 0' }}>Empty</div>
+  }, [rootPath])
 
   return (
-    <div>
-      {entries.map(entry => (
-        entry.is_dir ? (
-          <DirectoryNode
-            key={entry.path}
-            entry={entry}
-            onSelectFile={onSelectFile}
-            selectedFile={selectedFile}
-          />
-        ) : (
-          <FileNode
-            key={entry.path}
-            entry={entry}
-            onSelectFile={onSelectFile}
-            selected={selectedFile === entry.path}
-          />
-        )
-      ))}
+    <div style={{ marginBottom: 4 }}>
+      {label && (
+        <div
+          onClick={() => setExpanded(e => !e)}
+          style={{
+            padding: '3px 0',
+            cursor: 'pointer',
+            fontSize: 13,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            fontWeight: 500,
+          }}
+        >
+          <span style={{ fontSize: 10, width: 12, textAlign: 'center' }}>
+            {expanded ? '\u25BC' : '\u25B6'}
+          </span>
+          <span>{label}</span>
+        </div>
+      )}
+      {expanded && (
+        <div style={{ paddingLeft: label ? 12 : 0 }}>
+          {loading && <div style={{ fontSize: 12, color: '#999', padding: '4px 0' }}>Loading...</div>}
+          {error && <div style={{ fontSize: 12, color: '#c00', padding: '4px 0' }}>{error}</div>}
+          {!loading && !error && entries.length === 0 && (
+            <div style={{ fontSize: 12, color: '#999', padding: '4px 0' }}>Empty</div>
+          )}
+          {entries.map(entry => (
+            entry.is_dir ? (
+              <DirectoryNode
+                key={entry.path}
+                entry={entry}
+                onSelect={onSelect}
+                selectedPath={selectedPath}
+              />
+            ) : (
+              <FileNode
+                key={entry.path}
+                entry={entry}
+                onSelect={onSelect}
+                selected={selectedPath === entry.path}
+              />
+            )
+          ))}
+        </div>
+      )}
     </div>
   )
 }
 
 function DirectoryNode({
   entry,
-  onSelectFile,
-  selectedFile,
+  onSelect,
+  selectedPath,
 }: {
   entry: FileEntry
-  onSelectFile: (path: string) => void
-  selectedFile: string | null
+  onSelect: (path: string) => void
+  selectedPath: string | null
 }) {
   const [expanded, setExpanded] = useState(false)
 
@@ -82,9 +108,9 @@ function DirectoryNode({
       {expanded && (
         <div style={{ paddingLeft: 16 }}>
           <FileTree
-            root={entry.path}
-            onSelectFile={onSelectFile}
-            selectedFile={selectedFile}
+            rootPath={entry.path}
+            onSelect={onSelect}
+            selectedPath={selectedPath}
           />
         </div>
       )}
@@ -94,16 +120,16 @@ function DirectoryNode({
 
 function FileNode({
   entry,
-  onSelectFile,
+  onSelect,
   selected,
 }: {
   entry: FileEntry
-  onSelectFile: (path: string) => void
+  onSelect: (path: string) => void
   selected: boolean
 }) {
   return (
     <div
-      onClick={() => onSelectFile(entry.path)}
+      onClick={() => onSelect(entry.path)}
       style={{
         padding: '3px 0 3px 16px',
         cursor: 'pointer',
