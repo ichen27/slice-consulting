@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -14,12 +15,29 @@ import (
 	"slice-consulting/internal/api"
 	"slice-consulting/internal/auth"
 	"slice-consulting/internal/db"
+	"slice-consulting/internal/mcp"
 	"slice-consulting/internal/search"
 	"slice-consulting/internal/store"
 	"slice-consulting/internal/ws"
 )
 
 func main() {
+	// MCP mode: serve JSON-RPC 2.0 over stdio
+	if len(os.Args) > 1 && os.Args[1] == "mcp" {
+		apiKey := os.Getenv("SLICE_API_KEY")
+		if apiKey == "" {
+			log.Fatal("SLICE_API_KEY environment variable required for MCP mode")
+		}
+		dataDir := envOr("DATA_DIR", "./data")
+		filesystem := store.NewFilesystem(dataDir)
+		searchSvc := search.New(dataDir)
+		storeAdapter := mcp.NewFilesystemAdapter(filesystem)
+		searchAdapter := mcp.NewSearchAdapter(searchSvc)
+		mcpSrv := mcp.NewServer(storeAdapter, searchAdapter, apiKey)
+		mcpSrv.Serve(bufio.NewReader(os.Stdin), os.Stdout)
+		return
+	}
+
 	port := envOr("PORT", "8080")
 	dataDir := envOr("DATA_DIR", "./data")
 	dbPath := envOr("DB_PATH", "./slice.db")
