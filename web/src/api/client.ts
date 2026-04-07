@@ -1,0 +1,119 @@
+import type { FileEntry, FileStatus } from '../types'
+
+let accessToken: string | null = null
+let refreshToken: string | null = null
+
+const TOKEN_KEY = 'slice_access_token'
+const REFRESH_KEY = 'slice_refresh_token'
+
+export function setTokens(access: string, refresh: string) {
+  accessToken = access
+  refreshToken = refresh
+  localStorage.setItem(TOKEN_KEY, access)
+  localStorage.setItem(REFRESH_KEY, refresh)
+}
+
+export function clearTokens() {
+  accessToken = null
+  refreshToken = null
+  localStorage.removeItem(TOKEN_KEY)
+  localStorage.removeItem(REFRESH_KEY)
+}
+
+export function getAccessToken(): string | null {
+  if (accessToken) return accessToken
+  accessToken = localStorage.getItem(TOKEN_KEY)
+  refreshToken = localStorage.getItem(REFRESH_KEY)
+  return accessToken
+}
+
+async function refreshAccessToken(): Promise<boolean> {
+  if (!refreshToken) {
+    refreshToken = localStorage.getItem(REFRESH_KEY)
+  }
+  if (!refreshToken) return false
+
+  try {
+    const res = await fetch('/api/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    })
+    if (!res.ok) return false
+    const data = await res.json()
+    setTokens(data.access_token, data.refresh_token || refreshToken!)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const token = getAccessToken()
+  const headers = new Headers(init?.headers)
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
+  }
+
+  let res = await fetch(path, { ...init, headers })
+
+  // If 401, try refreshing the token
+  if (res.status === 401) {
+    const refreshed = await refreshAccessToken()
+    if (refreshed) {
+      headers.set('Authorization', `Bearer ${accessToken}`)
+      res = await fetch(path, { ...init, headers })
+    }
+  }
+
+  return res
+}
+
+export async function listFiles(dir: string): Promise<FileEntry[]> {
+  const res = await apiFetch(`/api/files?path=${encodeURIComponent(dir)}`)
+  if (!res.ok) throw new Error(`Failed to list files: ${res.status}`)
+  return res.json()
+}
+
+export async function readFile(path: string): Promise<{ content: string; etag: string }> {
+  const res = await apiFetch(`/api/files/${encodeURIComponent(path)}`)
+  if (!res.ok) throw new Error(`Failed to read file: ${res.status}`)
+  const content = await res.text()
+  const etag = res.headers.get('ETag') || ''
+  return { content, etag }
+}
+
+export async function writeFile(path: string, content: string, etag: string): Promise<string> {
+  const res = await apiFetch(`/api/files/${encodeURIComponent(path)}`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'text/plain',
+      'If-Match': etag,
+    },
+    body: content,
+  })
+  if (!res.ok) throw new Error(`Failed to write file: ${res.status}`)
+  return res.headers.get('ETag') || ''
+}
+
+export async function createFile(path: string, content: string = ''): Promise<void> {
+  const res = await apiFetch(`/api/files/${encodeURIComponent(path)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: content,
+  })
+  if (!res.ok) throw new Error(`Failed to create file: ${res.status}`)
+}
+
+export async function deleteFile(path: string): Promise<void> {
+  const res = await apiFetch(`/api/files/${encodeURIComponent(path)}`, {
+    method: 'DELETE',
+  })
+  if (!res.ok) throw new Error(`Failed to delete file: ${res.status}`)
+}
+
+export async function fileStatus(path: string): Promise<FileStatus> {
+  const res = await apiFetch(`/api/files/${encodeURIComponent(path)}/status`)
+  if (!res.ok) throw new Error(`Failed to get file status: ${res.status}`)
+  return res.json()
+}
