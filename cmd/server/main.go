@@ -6,6 +6,8 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -52,7 +54,11 @@ func main() {
 
 	filesystem := store.NewFilesystem(dataDir)
 	sessions := store.NewSessionTracker(30 * time.Second)
-	jwtService := auth.NewJWTService(jwtSecret, 15*time.Minute)
+	jwtDuration := 15 * time.Minute
+	if os.Getenv("DEV_MODE") == "1" {
+		jwtDuration = 24 * time.Hour
+	}
+	jwtService := auth.NewJWTService(jwtSecret, jwtDuration)
 	authMw := auth.NewMiddleware(jwtService, database.DB)
 	relay := ws.NewRelay(sessions)
 
@@ -84,7 +90,7 @@ func main() {
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:" + port},
-		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Authorization", "Content-Type", "If-Match"},
 		ExposedHeaders:   []string{"ETag"},
 		AllowCredentials: true,
@@ -103,14 +109,31 @@ func main() {
 		http.Redirect(w, r, oauthSvc.GitHubLoginURL(state), http.StatusTemporaryRedirect)
 	})
 
+	// Dev bypass: issue a JWT for a fake dev user
+	if os.Getenv("DEV_MODE") == "1" {
+		r.Get("/api/auth/dev-login", func(w http.ResponseWriter, r *http.Request) {
+			token, err := jwtService.GenerateAccessToken("dev-user", "dev@localhost")
+			if err != nil {
+				http.Error(w, `{"error":"token generation failed"}`, http.StatusInternalServerError)
+				return
+			}
+			// Initialize vault directories for the dev user
+			filesystem.InitVault("users/dev-user")
+			os.MkdirAll(dataDir+"/shared", 0755)
+			http.Redirect(w, r, "http://localhost:5173?access_token="+token+"&refresh_token=dev-refresh", http.StatusTemporaryRedirect)
+		})
+		log.Println("DEV_MODE enabled — /api/auth/dev-login available")
+	}
+
 	r.Get("/ws", relay.HandleWebSocket)
+	r.Get("/ws/*", relay.HandleWebSocket)
 
 	r.Route("/api", func(r chi.Router) {
 		r.Use(authMw.RequireAuth)
 
 		r.Get("/files/*", func(w http.ResponseWriter, r *http.Request) {
 			path := chi.URLParam(r, "*")
-			if path == "" || path == "/" {
+			if path == "" || path == "/" || filesystem.IsDir(path) {
 				fileHandler.ListFiles(w, r)
 				return
 			}
@@ -120,10 +143,43 @@ func main() {
 			}
 			fileHandler.ReadFile(w, r)
 		})
-		r.Post("/files/*/upload", fileHandler.UploadFile)
-		r.Post("/files/*", fileHandler.CreateFile)
+		r.Post("/files/*", func(w http.ResponseWriter, r *http.Request) {
+			path := chi.URLParam(r, "*")
+			if len(path) > 7 && path[len(path)-7:] == "/upload" {
+				fileHandler.UploadFile(w, r)
+				return
+			}
+			if len(path) > 7 && path[len(path)-7:] == "/ingest" {
+				fileHandler.IngestFile(w, r)
+				return
+			}
+			fileHandler.CreateFile(w, r)
+		})
 		r.Put("/files/*", fileHandler.UpdateFile)
-		r.Delete("/files/*", fileHandler.DeleteFile)
+		r.Patch("/files/*", fileHandler.RenameFile)
+		r.Delete("/files/*", func(w http.ResponseWriter, r *http.Request) {
+			path := chi.URLParam(r, "*")
+			if filesystem.IsDir(path) {
+				fileHandler.DeleteDir(w, r)
+				return
+			}
+			fileHandler.DeleteFile(w, r)
+		})
+
+		// Build graph on startup in background
+		buildGraph := func(scope string) ([]byte, error) {
+			scriptPath := filepath.Join("scripts", "build_graph.py")
+			cmd := exec.Command("python3", scriptPath, dataDir, scope)
+			return cmd.CombinedOutput()
+		}
+		go func() {
+			out, err := buildGraph("users/dev-user")
+			if err != nil {
+				log.Printf("Graph build on startup failed: %v\n%s", err, out)
+			} else {
+				log.Printf("Graph built on startup: %s", out)
+			}
+		}()
 
 		graphBuilder := graph.NewBuilder(dataDir)
 		r.Get("/graph", func(w http.ResponseWriter, r *http.Request) {
@@ -138,6 +194,46 @@ func main() {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(g)
+		})
+
+		r.Post("/graph/build", func(w http.ResponseWriter, r *http.Request) {
+			scope := r.URL.Query().Get("scope")
+			if scope == "" {
+				scope = "users/dev-user"
+			}
+			out, err := buildGraph(scope)
+			if err != nil {
+				http.Error(w, `{"error":"graph build failed: `+string(out)+`"}`, http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(out)
+		})
+
+		r.Get("/graph/query", func(w http.ResponseWriter, r *http.Request) {
+			q := r.URL.Query().Get("q")
+			if q == "" {
+				http.Error(w, `{"error":"query required"}`, http.StatusBadRequest)
+				return
+			}
+			mode := r.URL.Query().Get("mode")
+			if mode == "" {
+				mode = "bfs"
+			}
+			graphPath := filepath.Join(dataDir, "graphify-out", "graph.json")
+			args := []string{"query", q, "--graph", graphPath}
+			if mode == "dfs" {
+				args = append(args, "--dfs")
+			}
+			cmd := exec.Command("graphify", args...)
+			output, err := cmd.Output()
+			if err != nil {
+				// Fall back to basic search
+				http.Error(w, `{"error":"query failed"}`, http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			json.NewEncoder(w).Encode(map[string]string{"result": string(output)})
 		})
 
 		r.Get("/search", func(w http.ResponseWriter, r *http.Request) {

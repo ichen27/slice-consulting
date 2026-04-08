@@ -30,9 +30,10 @@ function decodeJwtPayload(token: string): Record<string, unknown> {
 
 function userFromToken(token: string): User | null {
   const payload = decodeJwtPayload(token)
-  if (!payload.sub) return null
+  const uid = (payload.uid || payload.sub) as string
+  if (!uid) return null
   return {
-    id: payload.sub as string,
+    id: uid,
     email: (payload.email as string) || '',
     name: (payload.name as string) || (payload.email as string) || '',
     avatar_url: (payload.avatar_url as string) || '',

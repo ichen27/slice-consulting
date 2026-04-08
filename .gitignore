@@ -3,3 +3,8 @@ data/
 web/node_modules/
 web/dist/
 .DS_Store
+slice.db
+slice.db-shm
+slice.db-wal
+server
+slice-cli

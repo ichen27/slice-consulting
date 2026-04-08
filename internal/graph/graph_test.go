@@ -33,8 +33,20 @@ func TestBuildGraphWithLinks(t *testing.T) {
 		t.Errorf("expected 3 nodes, got %d", len(g.Nodes))
 	}
 
-	if len(g.Edges) != 2 {
-		t.Errorf("expected 2 edges (attention->transformer, transformer->attention), got %d", len(g.Edges))
+	referenceEdges := 0
+	for _, e := range g.Edges {
+		if e.Relation != "references" {
+			continue
+		}
+		switch {
+		case e.Source == "users/u1/wiki/concepts/attention.md" && e.Target == "users/u1/wiki/concepts/transformer.md":
+			referenceEdges++
+		case e.Source == "users/u1/wiki/concepts/transformer.md" && e.Target == "users/u1/wiki/concepts/attention.md":
+			referenceEdges++
+		}
+	}
+	if referenceEdges != 2 {
+		t.Errorf("expected 2 explicit reference edges between attention and transformer, got %d", referenceEdges)
 	}
 
 	// Check that nodes have labels from headings
@@ -82,7 +94,17 @@ func TestBuildGraphIgnoresExternalLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if len(g.Edges) != 1 {
-		t.Errorf("expected 1 edge (test->other only, not external), got %d", len(g.Edges))
+	referenceEdges := 0
+	for _, e := range g.Edges {
+		if e.Relation == "references" {
+			referenceEdges++
+		}
+		if e.Source == "https://google.com" || e.Target == "https://google.com" {
+			t.Fatalf("unexpected external URL edge found: %+v", e)
+		}
+	}
+
+	if referenceEdges != 1 {
+		t.Errorf("expected 1 explicit reference edge (test->other only, not external), got %d", referenceEdges)
 	}
 }

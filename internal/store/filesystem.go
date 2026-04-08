@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +26,11 @@ type Filesystem struct {
 }
 
 func NewFilesystem(root string) *Filesystem {
-	return &Filesystem{root: root}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		absRoot = root
+	}
+	return &Filesystem{root: absRoot}
 }
 
 func (f *Filesystem) resolvePath(relPath string) (string, error) {
@@ -109,35 +112,28 @@ func (f *Filesystem) ListFiles(relDir string) ([]FileEntry, error) {
 		return nil, err
 	}
 
-	var entries []FileEntry
-	err = filepath.WalkDir(full, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if path == full {
-			return nil
-		}
+	if _, statErr := os.Stat(full); os.IsNotExist(statErr) {
+		return []FileEntry{}, nil
+	}
+
+	dirEntries, err := os.ReadDir(full)
+	if err != nil {
+		return nil, err
+	}
+
+	entries := make([]FileEntry, 0)
+	for _, d := range dirEntries {
 		name := d.Name()
 		if strings.HasPrefix(name, ".") {
-			if d.IsDir() {
-				return filepath.SkipDir
-			}
-			return nil
+			continue
 		}
-
-		if d.IsDir() {
-			return nil
-		}
-
-		rel, _ := filepath.Rel(full, path)
 		entries = append(entries, FileEntry{
-			Path:  filepath.Join(relDir, rel),
+			Path:  filepath.Join(relDir, name),
 			Name:  name,
-			IsDir: false,
+			IsDir: d.IsDir(),
 		})
-		return nil
-	})
-	return entries, err
+	}
+	return entries, nil
 }
 
 func (f *Filesystem) CreateLockfile(relPath string) error {
@@ -168,6 +164,48 @@ func (f *Filesystem) RemoveLockfile(relPath string) error {
 	lockPath := filepath.Join(dir, "."+name+".lock")
 
 	return os.Remove(lockPath)
+}
+
+func (f *Filesystem) IsDir(relPath string) bool {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(full)
+	if err != nil {
+		return false
+	}
+	return info.IsDir()
+}
+
+func (f *Filesystem) RenameFile(oldRel, newRel string) error {
+	oldFull, err := f.resolvePath(oldRel)
+	if err != nil {
+		return err
+	}
+	newFull, err := f.resolvePath(newRel)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(oldFull); os.IsNotExist(err) {
+		return ErrNotFound
+	}
+	// Ensure parent of destination exists
+	if err := os.MkdirAll(filepath.Dir(newFull), 0755); err != nil {
+		return err
+	}
+	return os.Rename(oldFull, newFull)
+}
+
+func (f *Filesystem) DeleteDir(relPath string) error {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(full); os.IsNotExist(err) {
+		return ErrNotFound
+	}
+	return os.RemoveAll(full)
 }
 
 func (f *Filesystem) IsLocked(relPath string) bool {

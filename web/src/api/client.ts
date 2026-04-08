@@ -63,6 +63,11 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     if (refreshed) {
       headers.set('Authorization', `Bearer ${accessToken}`)
       res = await fetch(path, { ...init, headers })
+    } else {
+      // Token expired and can't refresh — clear and redirect to login
+      clearTokens()
+      window.location.href = '/'
+      return res
     }
   }
 
@@ -70,7 +75,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
 }
 
 export async function listFiles(dir: string): Promise<FileEntry[]> {
-  const res = await apiFetch(`/api/files?path=${encodeURIComponent(dir)}`)
+  const res = await apiFetch(`/api/files/${dir}`)
   if (!res.ok) throw new Error(`Failed to list files: ${res.status}`)
   return res.json()
 }
@@ -105,6 +110,15 @@ export async function createFile(path: string, content: string = ''): Promise<vo
   if (!res.ok) throw new Error(`Failed to create file: ${res.status}`)
 }
 
+export async function renameFile(oldPath: string, newPath: string): Promise<void> {
+  const res = await apiFetch(`/api/files/${encodeURIComponent(oldPath)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ new_path: newPath }),
+  })
+  if (!res.ok) throw new Error(`Failed to rename: ${res.status}`)
+}
+
 export async function deleteFile(path: string): Promise<void> {
   const res = await apiFetch(`/api/files/${encodeURIComponent(path)}`, {
     method: 'DELETE',
@@ -123,6 +137,20 @@ export interface SearchResult {
   snippet: string
   line: number
   score: number
+}
+
+export async function ingestFile(destDir: string, file: File): Promise<{ path: string; original: string }> {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await apiFetch(`/api/files/${encodeURIComponent(destDir)}/ingest`, {
+    method: 'POST',
+    body: formData,
+  })
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'ingest failed' }))
+    throw new Error(err.error || `Ingest failed: ${res.status}`)
+  }
+  return res.json()
 }
 
 export async function searchFiles(query: string, scope?: string): Promise<SearchResult[]> {
