@@ -5,6 +5,7 @@ import { DashboardHome } from './dashboard/DashboardHome'
 import { SpaceDashboard } from './dashboard/SpaceDashboard'
 import { IndexView } from './dashboard/IndexView'
 import { DeepView } from './dashboard/DeepView'
+import { SliceMark } from './brand/SliceLogo'
 
 function AppInner() {
   const { user, loading } = useAuth()
@@ -13,21 +14,13 @@ function AppInner() {
     return (
       <div style={{
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', background: '#ffffff',
+        height: '100vh', background: '#F6F4EF',
       }}>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
-          <div style={{
-            width: 36, height: 36, borderRadius: 10,
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            animation: 'pulse 2s infinite',
-          }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            </svg>
+          <div style={{ animation: 'pulse 2s infinite' }}>
+            <SliceMark size={44} />
           </div>
-          <span style={{ fontSize: 13, color: '#94a3b8', fontWeight: 500 }}>Loading...</span>
+          <span style={{ fontSize: 13, color: '#6B6B6B', fontWeight: 500, letterSpacing: '0.1em' }}>LOADING</span>
         </div>
       </div>
     )
