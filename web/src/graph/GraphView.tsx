@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, useMemo } from 'react'
+import { useEffect, useRef, useState, useMemo, useCallback } from 'react'
+import ForceGraph2D, { ForceGraphMethods } from 'react-force-graph-2d'
 import * as d3 from 'd3'
 import { apiFetch } from '../api/client'
 
-interface GraphNode extends d3.SimulationNodeDatum {
+interface GraphNode {
   id: string
   label: string
   group: string
@@ -11,6 +12,12 @@ interface GraphNode extends d3.SimulationNodeDatum {
   file_type?: string
   folder: string
   topGroup: string
+  x?: number
+  y?: number
+  vx?: number
+  vy?: number
+  fx?: number
+  fy?: number
 }
 
 interface GraphEdge {
@@ -48,27 +55,38 @@ const PALETTE = [
   '#e11d48', '#fb923c', '#34d399', '#38bdf8',
 ]
 
-const RELATION_STYLES: Record<string, { color: string; dash: string; width: number }> = {
-  references: { color: '#6366f1', dash: '', width: 1.5 },
-  conceptually_related_to: { color: '#f59e0b', dash: '4,3', width: 1 },
-  shares_data_with: { color: '#94a3b8', dash: '2,2', width: 0.6 },
-  calls: { color: '#ef4444', dash: '', width: 1.5 },
-  implements: { color: '#22c55e', dash: '', width: 1.5 },
-  cites: { color: '#8b5cf6', dash: '6,3', width: 1.2 },
-  semantically_similar_to: { color: '#f97316', dash: '4,3', width: 1 },
+const RELATION_STYLES: Record<string, { color: string; dash: number[]; width: number }> = {
+  references: { color: '#6366f1', dash: [], width: 1.5 },
+  conceptually_related_to: { color: '#f59e0b', dash: [4, 3], width: 1 },
+  shares_data_with: { color: '#94a3b8', dash: [2, 2], width: 0.6 },
+  calls: { color: '#ef4444', dash: [], width: 1.5 },
+  implements: { color: '#22c55e', dash: [], width: 1.5 },
+  cites: { color: '#8b5cf6', dash: [6, 3], width: 1.2 },
+  semantically_similar_to: { color: '#f97316', dash: [4, 3], width: 1 },
 }
 
 function getRelationStyle(relation: string) {
-  return RELATION_STYLES[relation] || { color: '#cbd5e1', dash: '', width: 0.8 }
+  return RELATION_STYLES[relation] || { color: '#cbd5e1', dash: [] as number[], width: 0.8 }
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const h = hex.replace('#', '')
+  const r = parseInt(h.substring(0, 2), 16)
+  const g = parseInt(h.substring(2, 4), 16)
+  const b = parseInt(h.substring(4, 6), 16)
+  return `rgba(${r},${g},${b},${alpha})`
 }
 
 export function GraphView({ scope, onSelectFile }: GraphViewProps) {
-  const svgRef = useRef<SVGSVGElement>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const fgRef = useRef<ForceGraphMethods<GraphNode, GraphEdge> | undefined>(undefined)
   const [data, setData] = useState<GraphData | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hoveredNode, setHoveredNode] = useState<{ label: string; community: string; edges: string[] } | null>(null)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [zoomLevel, setZoomLevel] = useState(1)
   const [colorBy, setColorBy] = useState<'community' | 'folder'>('community')
+  const [dims, setDims] = useState<{ w: number; h: number } | null>(null)
 
   useEffect(() => {
     apiFetch(`/api/graph?scope=${encodeURIComponent(scope)}`)
@@ -77,51 +95,24 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
       .catch(e => setError(e.message))
   }, [scope])
 
-  // Community color map
-  const communityColors = useMemo(() => {
-    if (!data) return new Map<number, string>()
-    const map = new Map<number, string>()
-    const ids = Array.from(new Set(data.nodes.map(n => n.community))).sort()
-    ids.forEach((id, i) => map.set(id, PALETTE[i % PALETTE.length]))
-    return map
-  }, [data])
-
-  // Folder color map
-  const folderColors = useMemo(() => {
-    if (!data) return new Map<string, string>()
-    const map = new Map<string, string>()
-    const folders = Array.from(new Set(data.nodes.map(n => {
-      let rel = n.id
-      if (rel.startsWith(scope + '/')) rel = rel.slice(scope.length + 1)
-      return rel.split('/').slice(0, -1).join('/')
-    }))).sort()
-    folders.forEach((f, i) => map.set(f, PALETTE[i % PALETTE.length]))
-    return map
-  }, [data, scope])
-
-  function getNodeColor(node: GraphNode): string {
-    if (colorBy === 'community') {
-      return communityColors.get(node.community) || '#94a3b8'
-    }
-    return folderColors.get(node.folder) || '#94a3b8'
-  }
-
+  // Track container size
   useEffect(() => {
-    if (!data || !svgRef.current) return
-
-    const svg = d3.select(svgRef.current)
-    svg.selectAll('*').remove()
-
-    const container = svgRef.current.parentElement!
-    const width = container.clientWidth || 900
-    const height = container.clientHeight || 650
-    svg.attr('width', width).attr('height', height)
-
-    const communityMap = new Map<number, CommunityInfo>()
-    for (const c of (data.communities || [])) {
-      communityMap.set(c.id, c)
+    if (!containerRef.current) return
+    const el = containerRef.current
+    const update = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (w > 0 && h > 0) setDims({ w, h })
     }
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
+  // Enrich nodes with folder/topGroup
+  const enriched = useMemo(() => {
+    if (!data) return null
     const nodes: GraphNode[] = data.nodes.map(n => {
       let rel = n.id
       if (rel.startsWith(scope + '/')) rel = rel.slice(scope.length + 1)
@@ -132,11 +123,65 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         topGroup: parts[0],
       }
     })
-
     const edges: GraphEdge[] = data.edges.map(e => ({ ...e }))
+    return { nodes, edges }
+  }, [data, scope])
 
-    // Spread communities in a grid-like arrangement
-    const comms = Array.from(new Set(nodes.map(n => n.community)))
+  // Community color map
+  const communityColors = useMemo(() => {
+    if (!enriched) return new Map<number, string>()
+    const map = new Map<number, string>()
+    const ids = Array.from(new Set(enriched.nodes.map(n => n.community))).sort()
+    ids.forEach((id, i) => map.set(id, PALETTE[i % PALETTE.length]))
+    return map
+  }, [enriched])
+
+  // Folder color map
+  const folderColors = useMemo(() => {
+    if (!enriched) return new Map<string, string>()
+    const map = new Map<string, string>()
+    const folders = Array.from(new Set(enriched.nodes.map(n => n.folder))).sort()
+    folders.forEach((f, i) => map.set(f, PALETTE[i % PALETTE.length]))
+    return map
+  }, [enriched])
+
+  const getNodeColor = useCallback((node: GraphNode): string => {
+    if (colorBy === 'community') {
+      return communityColors.get(node.community) || '#94a3b8'
+    }
+    return folderColors.get(node.folder) || '#94a3b8'
+  }, [colorBy, communityColors, folderColors])
+
+  // Adjacency for hover highlight
+  const adjacency = useMemo(() => {
+    const map = new Map<string, Set<string>>()
+    if (!enriched) return map
+    for (const e of enriched.edges) {
+      const s = typeof e.source === 'string' ? e.source : e.source.id
+      const t = typeof e.target === 'string' ? e.target : e.target.id
+      if (!map.has(s)) map.set(s, new Set())
+      if (!map.has(t)) map.set(t, new Set())
+      map.get(s)!.add(t)
+      map.get(t)!.add(s)
+    }
+    return map
+  }, [enriched])
+
+  const communityMap = useMemo(() => {
+    const m = new Map<number, CommunityInfo>()
+    if (data?.communities) for (const c of data.communities) m.set(c.id, c)
+    return m
+  }, [data])
+
+  // Seed community centers and configure forces
+  useEffect(() => {
+    const fg = fgRef.current
+    if (!fg || !enriched || !dims) return
+
+    const width = dims.w
+    const height = dims.h
+
+    const comms = Array.from(new Set(enriched.nodes.map(n => n.community)))
     const commCenters = new Map<number, { x: number; y: number }>()
     const cols = Math.ceil(Math.sqrt(comms.length))
     const cellW = width / (cols + 1)
@@ -145,240 +190,164 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
       const col = i % cols
       const row = Math.floor(i / cols)
       commCenters.set(c, {
-        x: cellW * (col + 1),
-        y: cellH * (row + 1),
+        x: cellW * (col + 1) - width / 2,
+        y: cellH * (row + 1) - height / 2,
       })
     })
 
-    // Run simulation to completion
-    const simulation = d3.forceSimulation<GraphNode>(nodes)
-      .force('link', d3.forceLink<GraphNode, GraphEdge>(edges)
-        .id(d => d.id)
+    const linkForce = fg.d3Force('link') as d3.ForceLink<GraphNode, GraphEdge> | undefined
+    if (linkForce) {
+      linkForce
         .distance(d => {
-          if (d.relation === 'shares_data_with') return 30
-          if (d.relation === 'conceptually_related_to') return 60
-          return 50
+          if (d.relation === 'shares_data_with') return 70
+          if (d.relation === 'conceptually_related_to') return 120
+          return 90
         })
-        .strength(d => Math.min(0.3, (d.confidence_score || 0.3) * 0.3)))
-      .force('charge', d3.forceManyBody().strength(-80).distanceMax(300))
-      .force('center', d3.forceCenter(width / 2, height / 2).strength(0.02))
-      .force('collision', d3.forceCollide().radius(18).strength(0.8))
-      .force('commX', d3.forceX<GraphNode>(d => commCenters.get(d.community)?.x || width / 2).strength(0.25))
-      .force('commY', d3.forceY<GraphNode>(d => commCenters.get(d.community)?.y || height / 2).strength(0.25))
-      .stop()
-
-    for (let i = 0; i < 500; i++) simulation.tick()
-
-    // Zoom
-    const g = svg.append('g')
-    const zoomBehavior = d3.zoom<SVGSVGElement, unknown>()
-      .scaleExtent([0.1, 8])
-      .on('zoom', (event) => {
-        g.attr('transform', event.transform)
-        const k = event.transform.k as number
-        setZoomLevel(k)
-
-        // Labels appear as you zoom in
-        const labelSize = Math.max(6, Math.min(13, 10 / Math.sqrt(k)))
-        g.selectAll<SVGTextElement, GraphNode>('.node-label')
-          .attr('font-size', labelSize)
-          .attr('opacity', () => {
-            if (k > 1.5) return 0.9
-            if (k > 0.8) return 0.6
-            if (k > 0.4) return 0.3
-            return 0
-          })
-          .text((d: GraphNode) => {
-            if (k > 3) return d.label
-            if (k > 1.5) return d.label.length > 24 ? d.label.slice(0, 22) + '...' : d.label
-            if (k > 0.8) return d.label.length > 14 ? d.label.slice(0, 12) + '...' : d.label
-            return d.label.length > 8 ? d.label.slice(0, 6) + '...' : d.label
-          })
-
-        // Scale edges
-        g.selectAll<SVGLineElement, GraphEdge>('.edge-line')
-          .attr('stroke-width', (d: GraphEdge) => {
-            const style = getRelationStyle(d.relation)
-            return style.width / Math.pow(k, 0.35)
-          })
-      })
-    svg.call(zoomBehavior)
-
-    // Auto-fit — zoom out enough to see all clusters
-    const xs = nodes.map(n => n.x!)
-    const ys = nodes.map(n => n.y!)
-    const graphWidth = Math.max(...xs) - Math.min(...xs) + 100
-    const graphHeight = Math.max(...ys) - Math.min(...ys) + 100
-    const graphCx = (Math.max(...xs) + Math.min(...xs)) / 2
-    const graphCy = (Math.max(...ys) + Math.min(...ys)) / 2
-    const fitScale = Math.min(width / graphWidth, height / graphHeight) * 0.9
-    svg.call(zoomBehavior.transform, d3.zoomIdentity
-      .translate(width / 2, height / 2)
-      .scale(Math.max(0.05, Math.min(1, fitScale)))
-      .translate(-graphCx, -graphCy))
-
-    // Draw community hulls (convex hull around community nodes)
-    const commGroups = new Map<number, GraphNode[]>()
-    for (const n of nodes) {
-      if (!commGroups.has(n.community)) commGroups.set(n.community, [])
-      commGroups.get(n.community)!.push(n)
+        .strength(d => Math.min(0.25, (d.confidence_score || 0.3) * 0.25))
     }
 
-    for (const [commId, commNodes] of commGroups) {
-      if (commNodes.length < 3) continue
-      const points: [number, number][] = commNodes.map(n => [n.x!, n.y!])
-      const hull = d3.polygonHull(points)
-      if (!hull) continue
+    const chargeForce = fg.d3Force('charge') as d3.ForceManyBody<GraphNode> | undefined
+    if (chargeForce) chargeForce.strength(-350).distanceMax(600).theta(0.9)
 
-      const color = communityColors.get(commId) || '#94a3b8'
+    fg.d3Force('center', d3.forceCenter(0, 0).strength(0.03))
+    fg.d3Force(
+      'collision',
+      d3.forceCollide<GraphNode>()
+        .radius(d => Math.max(3, Math.min(8, 2 + d.links * 0.8)) + 10)
+        .strength(1)
+        .iterations(2),
+    )
+    fg.d3Force('commX', d3.forceX<GraphNode>(d => commCenters.get(d.community)?.x || 0).strength(0.08))
+    fg.d3Force('commY', d3.forceY<GraphNode>(d => commCenters.get(d.community)?.y || 0).strength(0.08))
 
-      // Expand hull slightly
-      const centroid = d3.polygonCentroid(hull)
-      const expanded = hull.map(p => {
-        const dx = p[0] - centroid[0]
-        const dy = p[1] - centroid[1]
-        const len = Math.sqrt(dx * dx + dy * dy)
-        const expand = 20
-        return [p[0] + (dx / len) * expand, p[1] + (dy / len) * expand] as [number, number]
-      })
+    fg.d3ReheatSimulation()
+  }, [enriched, dims])
 
-      g.append('path')
-        .attr('class', 'community-hull')
-        .attr('d', `M${expanded.map(p => p.join(',')).join('L')}Z`)
-        .attr('fill', color)
-        .attr('fill-opacity', 0.04)
-        .attr('stroke', color)
-        .attr('stroke-opacity', 0.15)
-        .attr('stroke-width', 1)
-        .attr('stroke-dasharray', '6,4')
+  // Node canvas render with zoom-based labels
+  const nodeCanvasObject = useCallback((node: GraphNode, ctx: CanvasRenderingContext2D, globalScale: number) => {
+    const x = node.x ?? 0
+    const y = node.y ?? 0
+    const baseR = Math.max(3, Math.min(8, 2 + node.links * 0.8))
 
-      // Community label
-      const info = communityMap.get(commId)
-      if (info) {
-        g.append('text')
-          .attr('class', 'community-label')
-          .attr('x', centroid[0])
-          .attr('y', centroid[1] - Math.max(...commNodes.map(n => Math.abs(n.y! - centroid[1]))) - 12)
-          .attr('text-anchor', 'middle')
-          .attr('font-size', 11)
-          .attr('font-weight', 700)
-          .attr('font-family', 'Inter, sans-serif')
-          .attr('fill', color)
-          .attr('fill-opacity', 0.5)
-          .attr('letter-spacing', '0.03em')
-          .text(info.label)
+    const isHovered = hoveredId === node.id
+    const isConnected = hoveredId ? adjacency.get(hoveredId)?.has(node.id) : false
+    const dim = hoveredId && !isHovered && !isConnected
+
+    const r = isHovered ? baseR + 3 : baseR
+    const fill = getNodeColor(node)
+    const alpha = dim ? 0.08 : 0.85
+
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, 2 * Math.PI)
+    ctx.fillStyle = hexToRgba(fill, alpha)
+    ctx.fill()
+    ctx.strokeStyle = dim ? 'rgba(255,255,255,0.3)' : '#fff'
+    ctx.lineWidth = 1.2 / globalScale
+    ctx.stroke()
+
+    const k = globalScale
+    let labelOpacity = 0
+    if (k > 1.5) labelOpacity = 0.9
+    else if (k > 0.8) labelOpacity = 0.6
+    else if (k > 0.4) labelOpacity = 0.3
+    if (hoveredId) labelOpacity = isHovered || isConnected ? 1 : 0.04
+
+    if (labelOpacity > 0.02) {
+      let text: string
+      if (k > 3) text = node.label
+      else if (k > 1.5) text = node.label.length > 24 ? node.label.slice(0, 22) + '...' : node.label
+      else if (k > 0.8) text = node.label.length > 14 ? node.label.slice(0, 12) + '...' : node.label
+      else text = node.label.length > 8 ? node.label.slice(0, 6) + '...' : node.label
+
+      const fontSize = Math.max(6, Math.min(13, 10 / Math.sqrt(k)))
+      ctx.font = `${isHovered ? 700 : 500} ${fontSize}px Inter, sans-serif`
+      ctx.fillStyle = hexToRgba('#475569', labelOpacity)
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'left'
+      ctx.fillText(text, x + r + 4, y)
+    }
+  }, [getNodeColor, hoveredId, adjacency])
+
+  // Pointer area (keep hit target constant regardless of zoom)
+  const nodePointerAreaPaint = useCallback((node: GraphNode, color: string, ctx: CanvasRenderingContext2D) => {
+    const x = node.x ?? 0
+    const y = node.y ?? 0
+    const baseR = Math.max(3, Math.min(8, 2 + node.links * 0.8))
+    ctx.beginPath()
+    ctx.arc(x, y, baseR + 4, 0, 2 * Math.PI)
+    ctx.fillStyle = color
+    ctx.fill()
+  }, [])
+
+  // Edge styling
+  const linkColor = useCallback((e: GraphEdge): string => {
+    const style = getRelationStyle(e.relation)
+    if (hoveredId) {
+      const s = typeof e.source === 'string' ? e.source : e.source.id
+      const t = typeof e.target === 'string' ? e.target : e.target.id
+      const active = s === hoveredId || t === hoveredId
+      return hexToRgba(style.color, active ? 0.8 : 0.02)
+    }
+    return hexToRgba(style.color, Math.max(0.1, e.confidence_score * 0.5))
+  }, [hoveredId])
+
+  const linkWidth = useCallback((e: GraphEdge): number => {
+    const style = getRelationStyle(e.relation)
+    if (hoveredId) {
+      const s = typeof e.source === 'string' ? e.source : e.source.id
+      const t = typeof e.target === 'string' ? e.target : e.target.id
+      if (s === hoveredId || t === hoveredId) return 2.5
+    }
+    return style.width
+  }, [hoveredId])
+
+  const linkLineDash = useCallback((e: GraphEdge): number[] | null => {
+    const dash = getRelationStyle(e.relation).dash
+    return dash.length ? dash : null
+  }, [])
+
+  const handleNodeHover = useCallback((node: GraphNode | null) => {
+    if (!node) {
+      setHoveredId(null)
+      setHoveredNode(null)
+      return
+    }
+    setHoveredId(node.id)
+    if (!enriched) return
+    const connected: { id: string; relation: string }[] = []
+    for (const e of enriched.edges) {
+      const s = typeof e.source === 'string' ? e.source : e.source.id
+      const t = typeof e.target === 'string' ? e.target : e.target.id
+      if (s === node.id) connected.push({ id: t, relation: e.relation })
+      if (t === node.id) connected.push({ id: s, relation: e.relation })
+    }
+    const commInfo = communityMap.get(node.community)
+    setHoveredNode({
+      label: node.label,
+      community: commInfo?.label || `Community ${node.community}`,
+      edges: connected.slice(0, 8).map(c => {
+        const targetNode = enriched.nodes.find(n => n.id === c.id)
+        return `${c.relation} → ${targetNode?.label || c.id.split('/').pop()}`
+      }),
+    })
+  }, [enriched, communityMap])
+
+  const handleEngineStop = useCallback(() => {
+    const fg = fgRef.current
+    if (!fg) return
+    fg.zoomToFit(400, 40)
+    // Freeze node positions so panning/zooming doesn't jitter the layout
+    if (enriched) {
+      for (const n of enriched.nodes) {
+        n.fx = n.x
+        n.fy = n.y
       }
     }
+  }, [enriched])
 
-    // Edges
-    const link = g.append('g')
-      .selectAll<SVGLineElement, GraphEdge>('line')
-      .data(edges)
-      .join('line')
-      .attr('class', 'edge-line')
-      .attr('x1', d => (d.source as GraphNode).x!)
-      .attr('y1', d => (d.source as GraphNode).y!)
-      .attr('x2', d => (d.target as GraphNode).x!)
-      .attr('y2', d => (d.target as GraphNode).y!)
-      .attr('stroke', d => getRelationStyle(d.relation).color)
-      .attr('stroke-width', d => getRelationStyle(d.relation).width)
-      .attr('stroke-opacity', d => Math.max(0.1, d.confidence_score * 0.5))
-      .attr('stroke-dasharray', d => getRelationStyle(d.relation).dash)
-
-    // Nodes
-    const node = g.append('g')
-      .selectAll<SVGCircleElement, GraphNode>('circle')
-      .data(nodes)
-      .join('circle')
-      .attr('class', 'node-circle')
-      .attr('cx', d => d.x!)
-      .attr('cy', d => d.y!)
-      .attr('r', d => Math.max(4, Math.min(12, 3 + d.links * 1.5)))
-      .attr('fill', d => getNodeColor(d))
-      .attr('fill-opacity', 0.85)
-      .attr('stroke', '#fff')
-      .attr('stroke-width', 1.2)
-      .style('cursor', 'pointer')
-      .on('click', (_, d) => onSelectFile(d.id))
-
-    // Labels — hidden at default zoom, appear as you zoom in
-    const label = g.append('g')
-      .selectAll<SVGTextElement, GraphNode>('text')
-      .data(nodes)
-      .join('text')
-      .attr('class', 'node-label')
-      .attr('x', d => d.x!)
-      .attr('y', d => d.y!)
-      .attr('dx', d => Math.max(3, Math.min(10, 3 + d.links * 1.2)) + 4)
-      .attr('dy', 3.5)
-      .attr('font-size', 9)
-      .attr('font-family', 'Inter, sans-serif')
-      .attr('font-weight', 500)
-      .attr('fill', '#475569')
-      .attr('opacity', 0)
-      .style('pointer-events', 'none')
-      .text(d => d.label.length > 8 ? d.label.slice(0, 6) + '...' : d.label)
-
-    // Hover
-    node
-      .on('mouseenter', function (_, d) {
-        const connected: { id: string; relation: string }[] = []
-        edges.forEach(e => {
-          const src = (e.source as GraphNode).id
-          const tgt = (e.target as GraphNode).id
-          if (src === d.id) connected.push({ id: tgt, relation: e.relation })
-          if (tgt === d.id) connected.push({ id: src, relation: e.relation })
-        })
-        const connIds = new Set(connected.map(c => c.id))
-
-        const commInfo = communityMap.get(d.community)
-        setHoveredNode({
-          label: d.label,
-          community: commInfo?.label || `Community ${d.community}`,
-          edges: connected.slice(0, 8).map(c => {
-            const targetNode = nodes.find(n => n.id === c.id)
-            return `${c.relation} → ${targetNode?.label || c.id.split('/').pop()}`
-          }),
-        })
-
-        node.transition().duration(100)
-          .attr('fill-opacity', n => n.id === d.id || connIds.has(n.id) ? 1 : 0.08)
-          .attr('r', n => {
-            const base = Math.max(4, Math.min(12, 3 + n.links * 1.5))
-            return n.id === d.id ? base + 3 : base
-          })
-
-        link.transition().duration(100)
-          .attr('stroke-opacity', e => {
-            const src = (e.source as GraphNode).id
-            const tgt = (e.target as GraphNode).id
-            return src === d.id || tgt === d.id ? 0.8 : 0.02
-          })
-          .attr('stroke-width', e => {
-            const src = (e.source as GraphNode).id
-            const tgt = (e.target as GraphNode).id
-            return (src === d.id || tgt === d.id) ? 2.5 : getRelationStyle(e.relation).width
-          })
-
-        label.transition().duration(100)
-          .attr('opacity', n => n.id === d.id || connIds.has(n.id) ? 1 : 0.04)
-          .attr('font-weight', n => n.id === d.id ? 700 : 500)
-      })
-      .on('mouseleave', function () {
-        setHoveredNode(null)
-        node.transition().duration(200)
-          .attr('fill-opacity', 0.85)
-          .attr('r', d => Math.max(4, Math.min(12, 3 + d.links * 1.5)))
-        link.transition().duration(200)
-          .attr('stroke-opacity', d => Math.max(0.1, d.confidence_score * 0.5))
-          .attr('stroke-width', d => getRelationStyle(d.relation).width)
-        label.transition().duration(200)
-          .attr('opacity', 0.85)
-          .attr('font-weight', 500)
-      })
-
-    return () => {}
-  }, [data, scope, communityColors, folderColors, colorBy])
+  const handleZoom = useCallback((t: { k: number }) => {
+    setZoomLevel(t.k)
+  }, [])
 
   if (error) return (
     <div style={{ padding: 40, textAlign: 'center', color: '#64748b' }}>
@@ -407,7 +376,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
   const communityList = data.communities || []
 
   return (
-    <div style={{
+    <div ref={containerRef} style={{
       width: '100%', height: '100%', position: 'relative',
       borderRadius: 16, overflow: 'hidden', background: '#fafbfc',
     }}>
@@ -416,7 +385,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         position: 'absolute', top: 14, left: 14, zIndex: 10,
         display: 'flex', gap: 8, alignItems: 'center',
       }}>
-        {/* Stats */}
         <div style={{
           background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(12px)',
           borderRadius: 10, padding: '8px 14px', border: '1px solid #f1f5f9',
@@ -429,7 +397,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
           <span><strong style={{ color: '#0f172a' }}>{Math.round(zoomLevel * 100)}%</strong></span>
         </div>
 
-        {/* Color toggle */}
         <div style={{
           background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(12px)',
           borderRadius: 10, padding: '4px', border: '1px solid #f1f5f9',
@@ -458,7 +425,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         </div>
       </div>
 
-      {/* Hovered info */}
       {hoveredNode && (
         <div style={{
           position: 'absolute', top: 14, right: 14, zIndex: 11,
@@ -485,7 +451,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         </div>
       )}
 
-      {/* Legend */}
       <div style={{
         position: 'absolute', bottom: 14, left: 14, zIndex: 10,
         background: 'rgba(255,255,255,0.92)', backdropFilter: 'blur(12px)',
@@ -493,7 +458,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         boxShadow: '0 1px 4px rgba(0,0,0,0.03)',
         maxWidth: 440, maxHeight: 200, overflowY: 'auto',
       }}>
-        {/* Communities */}
         {colorBy === 'community' && communityList.length > 0 && (
           <div>
             <div style={{ fontSize: 9, fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>
@@ -511,7 +475,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
           </div>
         )}
 
-        {/* Edge types */}
         {edgeTypes.length > 0 && (
           <div>
             <div style={{ fontSize: 9, fontWeight: 600, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 6 }}>
@@ -524,7 +487,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
                 return (
                   <span key={t} style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, color: '#475569', fontWeight: 500 }}>
                     <svg width="14" height="6" style={{ flexShrink: 0 }}>
-                      <line x1="0" y1="3" x2="14" y2="3" stroke={style.color} strokeWidth={Math.max(1.5, style.width)} strokeDasharray={style.dash} />
+                      <line x1="0" y1="3" x2="14" y2="3" stroke={style.color} strokeWidth={Math.max(1.5, style.width)} strokeDasharray={style.dash.join(',')} />
                     </svg>
                     {t.replace(/_/g, ' ')}
                     <span style={{ color: '#cbd5e1', fontSize: 9 }}>{count}</span>
@@ -536,7 +499,6 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         )}
       </div>
 
-      {/* Zoom hint */}
       {!hoveredNode && (
         <div style={{
           position: 'absolute', top: 14, right: 14, zIndex: 10,
@@ -549,7 +511,35 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         </div>
       )}
 
-      <svg ref={svgRef} style={{ width: '100%', height: '100%' }} />
+      {enriched && dims && (
+        <ForceGraph2D<GraphNode, GraphEdge>
+          ref={fgRef}
+          graphData={{ nodes: enriched.nodes, links: enriched.edges }}
+          width={dims.w}
+          height={dims.h}
+          backgroundColor="#fafbfc"
+          nodeId="id"
+          nodeRelSize={1}
+          nodeCanvasObject={nodeCanvasObject}
+          nodePointerAreaPaint={nodePointerAreaPaint}
+          linkColor={linkColor}
+          linkWidth={linkWidth}
+          linkLineDash={linkLineDash}
+          onNodeHover={handleNodeHover}
+          onNodeClick={(n) => onSelectFile(n.id)}
+          onEngineStop={handleEngineStop}
+          onZoom={handleZoom}
+          cooldownTicks={100}
+          warmupTicks={200}
+          d3VelocityDecay={0.8}
+          d3AlphaDecay={0.05}
+          d3AlphaMin={0.02}
+          enableNodeDrag={false}
+          onNodeDragEnd={undefined}
+          minZoom={0.05}
+          maxZoom={8}
+        />
+      )}
     </div>
   )
 }

@@ -1,6 +1,79 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { listFiles, createFile, deleteFile, ingestFile } from '../api/client'
+import { listFiles, createFile, deleteFile, ingestFile, renameFile } from '../api/client'
 import type { FileEntry } from '../types'
+
+const DND_MIME = 'application/x-slice-path'
+
+async function handleMove(srcPath: string, destDir: string) {
+  if (!srcPath || !destDir) return
+  if (destDir === srcPath) return
+  if (destDir.startsWith(srcPath + '/')) return // prevent dropping folder into its own descendant
+  const srcParent = srcPath.split('/').slice(0, -1).join('/')
+  if (srcParent === destDir) return // already there
+  const base = srcPath.split('/').pop() || srcPath
+  const newPath = `${destDir}/${base}`
+  try {
+    await renameFile(srcPath, newPath)
+    window.dispatchEvent(new CustomEvent('slice:refresh-tree'))
+  } catch (err) {
+    console.error('Move failed:', err)
+    alert(`Move failed: ${err instanceof Error ? err.message : 'unknown error'}`)
+  }
+}
+
+function dndProps(srcPath: string) {
+  return {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.setData(DND_MIME, srcPath)
+      e.dataTransfer.effectAllowed = 'move'
+      e.stopPropagation()
+    },
+  }
+}
+
+function dropTargetProps(destDir: string, setDragOver: (b: boolean) => void) {
+  return {
+    onDragOver: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(DND_MIME)) return
+      e.preventDefault()
+      e.stopPropagation()
+      e.dataTransfer.dropEffect = 'move'
+      setDragOver(true)
+    },
+    onDragLeave: (e: React.DragEvent) => {
+      if (e.currentTarget.contains(e.relatedTarget as Node)) return
+      setDragOver(false)
+    },
+    onDrop: (e: React.DragEvent) => {
+      if (!e.dataTransfer.types.includes(DND_MIME)) return
+      e.preventDefault()
+      e.stopPropagation()
+      setDragOver(false)
+      const srcPath = e.dataTransfer.getData(DND_MIME)
+      void handleMove(srcPath, destDir)
+    },
+  }
+}
+
+async function createUntitledIn(dirPath: string, onSelect: (p: string) => void, known?: FileEntry[]) {
+  try {
+    const existing = known ?? (await listFiles(dirPath))
+    const taken = new Set(existing.map(e => e.name))
+    let name = 'untitled.md'
+    let i = 2
+    while (taken.has(name)) {
+      name = `untitled ${i}.md`
+      i++
+    }
+    const path = `${dirPath}/${name}`
+    await createFile(path, '')
+    onSelect(path)
+    window.dispatchEvent(new CustomEvent('slice:refresh-tree'))
+  } catch (err) {
+    console.error('Failed to create untitled file:', err)
+  }
+}
 
 interface FileTreeProps {
   rootPath: string
@@ -8,9 +81,10 @@ interface FileTreeProps {
   onSelect: (path: string) => void
   selectedPath: string | null
   allowIngest?: boolean
+  extraActions?: React.ReactNode
 }
 
-export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest }: FileTreeProps) {
+export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest, extraActions }: FileTreeProps) {
   const [entries, setEntries] = useState<FileEntry[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -18,6 +92,7 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
   const [showNewInput, setShowNewInput] = useState<'file' | 'folder' | null>(null)
   const [newName, setNewName] = useState('')
   const [hovered, setHovered] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
   const [ingesting, setIngesting] = useState(false)
   const ingestInputRef = useRef<HTMLInputElement>(null)
 
@@ -30,6 +105,12 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
   }, [rootPath])
 
   useEffect(() => { refresh() }, [refresh])
+
+  useEffect(() => {
+    function onRefresh() { refresh() }
+    window.addEventListener('slice:refresh-tree', onRefresh)
+    return () => window.removeEventListener('slice:refresh-tree', onRefresh)
+  }, [refresh])
 
   async function handleCreate() {
     if (!newName.trim()) return
@@ -87,6 +168,8 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
       />
       {label && (
         <div
+          {...dndProps(rootPath)}
+          {...dropTargetProps(rootPath, setDragOver)}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           style={{
@@ -98,9 +181,11 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
             fontWeight: 500,
             borderRadius: 8,
             cursor: 'pointer',
-            color: '#334155',
+            color: dragOver ? '#4338ca' : '#334155',
             transition: 'all 0.15s ease',
-            background: hovered ? '#f1f5f9' : 'transparent',
+            background: dragOver ? '#e0e7ff' : hovered ? '#f1f5f9' : 'transparent',
+            outline: dragOver ? '2px dashed #6366f1' : 'none',
+            outlineOffset: dragOver ? '-2px' : 0,
           }}
         >
           <span
@@ -123,7 +208,16 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
               <polyline points="6 9 12 15 18 9"/>
             </svg>
           </span>
-          <span onClick={() => setExpanded(e => !e)} style={{ flex: 1 }}>
+          <span
+            onClick={() => setExpanded(e => !e)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
             {label}
           </span>
           {allowIngest && (
@@ -137,10 +231,10 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
             </IconButton>
           )}
           {hovered && (
-            <span style={{ display: 'flex', gap: 1 }}>
+            <span style={{ display: 'flex', gap: 1, flexShrink: 0 }}>
               <IconButton
                 title="New file"
-                onClick={(e) => { e.stopPropagation(); setShowNewInput('file'); setExpanded(true) }}
+                onClick={(e) => { e.stopPropagation(); setExpanded(true); void createUntitledIn(rootPath, onSelect, entries) }}
               >
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>
@@ -154,6 +248,7 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest 
                   <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/>
                 </svg>
               </IconButton>
+              {extraActions}
             </span>
           )}
         </div>
@@ -212,6 +307,7 @@ function DirectoryNode({
 }) {
   const [expanded, setExpanded] = useState(false)
   const [hovered, setHovered] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
   const [showNewInput, setShowNewInput] = useState<'file' | 'folder' | null>(null)
   const [newName, setNewName] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
@@ -236,6 +332,8 @@ function DirectoryNode({
   return (
     <div>
       <div
+        {...dndProps(entry.path)}
+        {...dropTargetProps(entry.path, setDragOver)}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         style={{
@@ -247,8 +345,10 @@ function DirectoryNode({
           gap: 6,
           borderRadius: 7,
           transition: 'all 0.12s ease',
-          background: hovered ? '#f1f5f9' : 'transparent',
-          color: '#334155',
+          background: dragOver ? '#e0e7ff' : hovered ? '#f1f5f9' : 'transparent',
+          outline: dragOver ? '2px dashed #6366f1' : 'none',
+          outlineOffset: dragOver ? '-2px' : 0,
+          color: dragOver ? '#4338ca' : '#334155',
         }}
       >
         <span
@@ -272,12 +372,28 @@ function DirectoryNode({
         <svg width="14" height="14" viewBox="0 0 24 24" fill={expanded ? '#fbbf24' : '#cbd5e1'} stroke="none" style={{ flexShrink: 0, transition: 'fill 0.15s ease' }}>
           <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
         </svg>
-        <span onClick={() => setExpanded(e => !e)} style={{ flex: 1 }}>{entry.name}</span>
+        <span
+          onClick={() => setExpanded(e => !e)}
+          style={{
+            flex: 1,
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {entry.name}
+        </span>
         {hovered && (
           <span style={{ display: 'flex', gap: 1 }}>
             <IconButton
               title="New file"
-              onClick={(e) => { e.stopPropagation(); setShowNewInput('file'); setExpanded(true) }}
+              onClick={(e) => {
+                e.stopPropagation()
+                setExpanded(true)
+                void createUntitledIn(entry.path, onSelect)
+                setRefreshKey(k => k + 1)
+              }}
             >
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -333,6 +449,7 @@ function FileNode({
 
   return (
     <div
+      {...dndProps(entry.path)}
       onClick={() => onSelect(entry.path)}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
@@ -385,11 +502,11 @@ function IconButton({
   const [hovered, setHovered] = useState(false)
   return (
     <span
-      title={title}
       onClick={onClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       style={{
+        position: 'relative',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -403,6 +520,33 @@ function IconButton({
       }}
     >
       {children}
+      {hovered && <Tooltip label={title} />}
+    </span>
+  )
+}
+
+export function Tooltip({ label }: { label: string }) {
+  return (
+    <span
+      style={{
+        position: 'absolute',
+        bottom: 'calc(100% + 6px)',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        padding: '4px 8px',
+        fontSize: 11,
+        fontWeight: 500,
+        color: '#fff',
+        background: '#1e293b',
+        borderRadius: 5,
+        whiteSpace: 'nowrap',
+        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
+        pointerEvents: 'none',
+        zIndex: 20,
+        animation: 'fadeIn 0.1s ease',
+      }}
+    >
+      {label}
     </span>
   )
 }

@@ -1,5 +1,25 @@
 import StarterKit from '@tiptap/starter-kit'
 import Link from '@tiptap/extension-link'
+
+const LinkWithWikilink = Link.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      'data-wikilink': {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute('data-wikilink'),
+        renderHTML: (attrs: Record<string, any>) =>
+          attrs['data-wikilink'] ? { 'data-wikilink': attrs['data-wikilink'] } : {},
+      },
+      class: {
+        default: null,
+        parseHTML: (el: HTMLElement) => el.getAttribute('class'),
+        renderHTML: (attrs: Record<string, any>) =>
+          attrs.class ? { class: attrs.class } : {},
+      },
+    }
+  },
+})
 import Image from '@tiptap/extension-image'
 import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
@@ -13,7 +33,7 @@ export function createExtensions() {
   return [
     StarterKit.configure({ codeBlock: false }),
     CodeBlock.configure({ HTMLAttributes: { class: 'code-block' } }),
-    Link.configure({ openOnClick: false }),
+    LinkWithWikilink.configure({ openOnClick: false, protocols: ['wiki'] }),
     Image,
     TaskList,
     TaskItem.configure({ nested: false }),

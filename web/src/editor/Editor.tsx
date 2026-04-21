@@ -5,6 +5,7 @@ import CollaborationCursor from '@tiptap/extension-collaboration-cursor'
 import { createExtensions } from './extensions'
 import { createCollabSession, generateClientId, randomColor } from './collaboration'
 import { markdownToHtml, htmlToMarkdown } from './markdown'
+import { writeFile } from '../api/client'
 import type { CollabSession } from './collaboration'
 
 interface EditorProps {
@@ -19,10 +20,68 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
   const sessionRef = useRef<CollabSession | null>(null)
   const etagRef = useRef(etag)
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingRef = useRef(false)
+  const savingRef = useRef(false)
   const clientId = useRef(generateClientId())
   const color = useRef(randomColor())
   const [saving, setSaving] = useState(false)
   const [lastSaved, setLastSaved] = useState<string | null>(null)
+  const editorWrapRef = useRef<HTMLDivElement | null>(null)
+  const [hoverLink, setHoverLink] = useState<{ target: string; resolved: string; top: number; left: number } | null>(null)
+
+  const resolveWikilink = useCallback((target: string): string => {
+    const t = target.endsWith('.md') ? target : target + '.md'
+    const dir = filePath.split('/').slice(0, -1)
+    const parts = [...dir, ...t.split('/')]
+    const out: string[] = []
+    for (const p of parts) {
+      if (p === '..') out.pop()
+      else if (p && p !== '.') out.push(p)
+    }
+    return out.join('/')
+  }, [filePath])
+
+  useEffect(() => {
+    const wrap = editorWrapRef.current
+    if (!wrap) return
+
+    function onOver(e: MouseEvent) {
+      const a = (e.target as HTMLElement | null)?.closest?.('a.wikilink, a[data-wikilink]') as HTMLAnchorElement | null
+      if (!a || !wrap!.contains(a)) return
+      const target = a.getAttribute('data-wikilink') || ''
+      if (!target) return
+      const r = a.getBoundingClientRect()
+      const wr = wrap!.getBoundingClientRect()
+      setHoverLink({
+        target,
+        resolved: resolveWikilink(target),
+        top: r.top - wr.top - 8,
+        left: r.left - wr.left,
+      })
+    }
+    function onLeave(e: MouseEvent) {
+      const to = e.relatedTarget as HTMLElement | null
+      if (to && (to.closest?.('a.wikilink') || to.closest?.('.wikilink-popup'))) return
+      setHoverLink(null)
+    }
+    function onClick(e: MouseEvent) {
+      const a = (e.target as HTMLElement | null)?.closest?.('a.wikilink, a[data-wikilink]') as HTMLAnchorElement | null
+      if (!a || !wrap!.contains(a)) return
+      e.preventDefault()
+      const target = a.getAttribute('data-wikilink') || ''
+      if (!target) return
+      window.dispatchEvent(new CustomEvent('slice:open-file', { detail: { path: resolveWikilink(target) } }))
+    }
+
+    wrap.addEventListener('mouseover', onOver)
+    wrap.addEventListener('mouseout', onLeave)
+    wrap.addEventListener('click', onClick)
+    return () => {
+      wrap.removeEventListener('mouseover', onOver)
+      wrap.removeEventListener('mouseout', onLeave)
+      wrap.removeEventListener('click', onClick)
+    }
+  }, [resolveWikilink])
 
   useEffect(() => {
     etagRef.current = etag
@@ -68,18 +127,25 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
   }, [editor, session, initialContent])
 
   const handleSave = useCallback(async () => {
-    if (!editor) return
+    if (!editor || savingRef.current) return
+    savingRef.current = true
+    pendingRef.current = false
     setSaving(true)
-    const html = editor.getHTML()
-    const md = htmlToMarkdown(html)
+    const md = htmlToMarkdown(editor.getHTML())
     try {
       const newEtag = await onSave(md, etagRef.current)
       etagRef.current = newEtag
       setLastSaved(new Date().toLocaleTimeString())
     } catch (err) {
       console.error('Save failed:', err)
+      pendingRef.current = true
     } finally {
+      savingRef.current = false
       setSaving(false)
+      if (pendingRef.current) {
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = setTimeout(() => handleSave(), 2000)
+      }
     }
   }, [editor, onSave])
 
@@ -94,14 +160,13 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
     return () => document.removeEventListener('keydown', handler)
   }, [handleSave])
 
-  // Auto-save on content changes with 2-second debounce
+  // Auto-save on content changes with 1-second debounce
   useEffect(() => {
     if (!editor) return
     const handler = () => {
+      pendingRef.current = true
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = setTimeout(() => {
-        handleSave()
-      }, 2000)
+      saveTimerRef.current = setTimeout(() => handleSave(), 1000)
     }
     editor.on('update', handler)
     return () => {
@@ -109,6 +174,41 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
     }
   }, [editor, handleSave])
+
+  // Flush pending edits on unmount (file switch, logout) using this Editor's
+  // own filePath — bypass onSave to avoid writing to the new file after switch.
+  useEffect(() => {
+    return () => {
+      if (!pendingRef.current || !editor) return
+      const md = htmlToMarkdown(editor.getHTML())
+      void writeFile(filePath, md, etagRef.current).catch(err => {
+        console.error('Flush on unmount failed for', filePath, err)
+      })
+    }
+  }, [editor, filePath])
+
+  // Flush pending edits on tab close / refresh
+  useEffect(() => {
+    function onBeforeUnload() {
+      if (!pendingRef.current || !editor) return
+      const md = htmlToMarkdown(editor.getHTML())
+      // sendBeacon is fire-and-forget; the server accepts PUT but beacon only
+      // supports POST, so fall back to sync fetch with keepalive.
+      try {
+        fetch(`/api/files/${encodeURIComponent(filePath)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'text/plain', 'If-Match': etagRef.current },
+          body: md,
+          keepalive: true,
+          credentials: 'include',
+        })
+      } catch {
+        // best effort
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [editor, filePath])
 
   const fileName = filePath.split('/').pop() || filePath
   const breadcrumbs = filePath.split('/').slice(0, -1)
@@ -158,72 +258,94 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
             ))}
           </div>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-          {lastSaved && (
-            <span style={{
-              fontSize: 11,
-              color: '#94a3b8',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 4,
-            }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, fontSize: 11, color: '#94a3b8' }}>
+          {saving ? (
+            <>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}>
+                <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+              </svg>
+              Saving…
+            </>
+          ) : lastSaved ? (
+            <>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#a5b4fc" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12"/>
               </svg>
-              {lastSaved}
-            </span>
-          )}
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              padding: '7px 16px',
-              fontSize: 13,
-              fontWeight: 500,
-              border: 'none',
-              borderRadius: 9,
-              background: saving
-                ? '#e0e7ff'
-                : 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-              color: saving ? '#6366f1' : '#fff',
-              cursor: saving ? 'default' : 'pointer',
-              transition: 'all 0.2s ease',
-              boxShadow: saving ? 'none' : '0 2px 8px rgba(99, 102, 241, 0.25)',
-            }}
-          >
-            {saving ? (
-              <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}>
-                  <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                </svg>
-                Saving
-              </>
-            ) : (
-              <>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-                  <polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>
-                </svg>
-                Save
-              </>
-            )}
-          </button>
+              Saved {lastSaved}
+            </>
+          ) : null}
         </div>
       </div>
 
       {/* Editor */}
-      <EditorContent
-        editor={editor}
-        style={{
-          minHeight: 500,
-          fontSize: 15,
-          lineHeight: 1.75,
-          color: '#1e293b',
-        }}
-      />
+      <div ref={editorWrapRef} style={{ position: 'relative' }}>
+        <style>{`
+          a.wikilink {
+            color: #7c3aed;
+            text-decoration: none;
+            background: rgba(124, 58, 237, 0.08);
+            padding: 1px 4px;
+            border-radius: 4px;
+            border-bottom: 1px dashed rgba(124, 58, 237, 0.4);
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+          }
+          a.wikilink:hover {
+            background: rgba(124, 58, 237, 0.16);
+            color: #6d28d9;
+          }
+          .wikilink-popup {
+            position: absolute;
+            transform: translate(-4px, -100%);
+            z-index: 50;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            background: #1e293b;
+            color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+            white-space: nowrap;
+            animation: fadeIn 0.12s ease;
+          }
+          .wikilink-popup a {
+            color: #c4b5fd;
+            text-decoration: none;
+            font-weight: 500;
+            cursor: pointer;
+          }
+          .wikilink-popup a:hover { color: #fff; text-decoration: underline; }
+          .wikilink-popup .path { color: #94a3b8; font-family: ui-monospace, monospace; font-size: 11px; }
+        `}</style>
+        <EditorContent
+          editor={editor}
+          style={{
+            minHeight: 500,
+            fontSize: 15,
+            lineHeight: 1.75,
+            color: '#1e293b',
+          }}
+        />
+        {hoverLink && (
+          <div
+            className="wikilink-popup"
+            style={{ top: hoverLink.top, left: hoverLink.left }}
+            onMouseLeave={() => setHoverLink(null)}
+          >
+            <a
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent('slice:open-file', { detail: { path: hoverLink.resolved } }))
+                setHoverLink(null)
+              }}
+            >
+              Open →
+            </a>
+            <span className="path">{hoverLink.resolved}</span>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

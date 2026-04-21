@@ -117,7 +117,7 @@ export function LoginPage() {
           </span>
         </div>
 
-        <a href="http://localhost:8080/api/auth/dev-login" style={{
+        <a href="/api/auth/dev-login" style={{
           ...btnStyle,
           background: '#f0fdf4',
           borderColor: '#bbf7d0',

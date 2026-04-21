@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import { LoginPage } from './auth/LoginPage'
 import { Sidebar } from './sidebar/Sidebar'
@@ -24,6 +24,15 @@ function AppInner() {
       console.error('Failed to open file:', err)
     }
   }, [])
+
+  useEffect(() => {
+    function onOpen(e: Event) {
+      const path = (e as CustomEvent<{ path?: string }>).detail?.path
+      if (path) handleSelectFile(path)
+    }
+    window.addEventListener('slice:open-file', onOpen)
+    return () => window.removeEventListener('slice:open-file', onOpen)
+  }, [handleSelectFile])
 
   const handleSave = useCallback(async (content: string, etag: string): Promise<string> => {
     if (!currentFile) throw new Error('No file selected')

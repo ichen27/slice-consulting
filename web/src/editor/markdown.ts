@@ -114,6 +114,10 @@ export function markdownToHtml(md: string): string {
   return result.join('')
 }
 
+function escapeAttr(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
 function escapeHtml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -123,6 +127,13 @@ function escapeHtml(text: string): string {
 }
 
 function inlineMarkdown(text: string): string {
+  // Wikilinks: [[target]] or [[target|alias]]
+  text = text.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, alias) => {
+    const t = String(target).trim()
+    const label = escapeAttr(alias ? String(alias).trim() : t)
+    const attr = escapeAttr(t)
+    return `<a class="wikilink" data-wikilink="${attr}" href="wiki://${attr}">${label}</a>`
+  })
   // Images: ![alt](src)
   text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">')
   // Links: [text](url)
@@ -269,8 +280,13 @@ function inlineNodeToMd(node: ChildNode): string {
       return `~~${inner}~~`
     case 'code':
       return `\`${inner}\``
-    case 'a':
+    case 'a': {
+      const wiki = el.getAttribute('data-wikilink')
+      if (wiki) {
+        return inner && inner !== wiki ? `[[${wiki}|${inner}]]` : `[[${wiki}]]`
+      }
       return `[${inner}](${el.getAttribute('href') || ''})`
+    }
     case 'img':
       return `![${el.getAttribute('alt') || ''}](${el.getAttribute('src') || ''})`
     default:

@@ -69,6 +69,7 @@ type GraphifyEdge struct {
 }
 
 var linkRegex = regexp.MustCompile(`\[([^\]]*)\]\(([^)]+)\)`)
+var wikilinkRegex = regexp.MustCompile(`\[\[([^\]]+)\]\]`)
 var headingRegex = regexp.MustCompile(`(?m)^#{1,3}\s+(.+)$`)
 
 type Builder struct {
@@ -246,13 +247,24 @@ func (b *Builder) buildFromFiles(scope string) (*Graph, error) {
 		}
 	}
 
-	// 1. Explicit markdown links
+	// Basename index for Obsidian-style wikilinks that name a file by basename only
+	basenameIndex := map[string][]string{}
+	for f := range files {
+		basenameIndex[filepath.Base(f)] = append(basenameIndex[filepath.Base(f)], f)
+	}
+
+	// 1. Explicit markdown links and wikilinks
 	for filePath := range files {
 		fullPath := filepath.Join(b.root, filePath)
 		links := extractLinks(fullPath, filePath)
 		for _, targetRel := range links {
 			dir := filepath.Dir(filePath)
 			resolved := filepath.Clean(filepath.Join(dir, targetRel))
+			if files[resolved] == nil && !strings.Contains(targetRel, "/") {
+				if matches := basenameIndex[targetRel]; len(matches) == 1 {
+					resolved = matches[0]
+				}
+			}
 			if files[resolved] != nil {
 				addEdge(filePath, resolved, "references", "EXTRACTED", 1.0)
 			}
@@ -524,9 +536,9 @@ func extractLinks(fullPath, filePath string) []string {
 		return nil
 	}
 
-	matches := linkRegex.FindAllStringSubmatch(string(data), -1)
 	var links []string
-	for _, m := range matches {
+
+	for _, m := range linkRegex.FindAllStringSubmatch(string(data), -1) {
 		target := m[2]
 		if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") ||
 			strings.HasPrefix(target, "#") || strings.HasPrefix(target, "mailto:") {
@@ -536,5 +548,24 @@ func extractLinks(fullPath, filePath string) []string {
 			links = append(links, target)
 		}
 	}
+
+	for _, m := range wikilinkRegex.FindAllStringSubmatch(string(data), -1) {
+		target := m[1]
+		if i := strings.Index(target, "|"); i >= 0 {
+			target = target[:i]
+		}
+		if i := strings.Index(target, "#"); i >= 0 {
+			target = target[:i]
+		}
+		target = strings.TrimSpace(target)
+		if target == "" {
+			continue
+		}
+		if !strings.HasSuffix(target, ".md") {
+			target += ".md"
+		}
+		links = append(links, target)
+	}
+
 	return links
 }
