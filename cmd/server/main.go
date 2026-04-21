@@ -289,6 +289,18 @@ func main() {
 		r.Post("/tokens", tokenHandler.Create)
 		r.Delete("/tokens/{id}", tokenHandler.Delete)
 
+		chatHandler := api.NewChatHandler(database.DB, filesystem, searchSvc, jwtSecret)
+		r.Get("/chat/threads", chatHandler.ListThreads)
+		r.Post("/chat/threads", chatHandler.CreateThread)
+		r.Patch("/chat/threads/{id}", chatHandler.RenameThread)
+		r.Delete("/chat/threads/{id}", chatHandler.DeleteThread)
+		r.Get("/chat/threads/{id}/messages", chatHandler.ListMessages)
+		r.Post("/chat/threads/{id}/messages", chatHandler.SendMessage)
+
+		llmSettingsHandler := api.NewLLMSettingsHandler(database.DB, jwtSecret)
+		r.Get("/settings/llm", llmSettingsHandler.Get)
+		r.Put("/settings/llm", llmSettingsHandler.Put)
+
 		r.Get("/spaces", dashboardHandler.ListSpaces)
 		r.Post("/spaces", dashboardHandler.CreateSpace)
 		r.Get("/spaces/{id}", dashboardHandler.GetSpace)
