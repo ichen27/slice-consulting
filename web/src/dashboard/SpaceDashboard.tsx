@@ -53,13 +53,13 @@ export function SpaceDashboard() {
   return (
     <div style={{ padding: '40px 40px', maxWidth: 1200, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-        <Link to="/" style={{ fontSize: 13, color: '#6366f1', textDecoration: 'none' }}>← All spaces</Link>
+        <Link to="/" style={{ fontSize: 13, color: '#6366f1', textDecoration: 'none' }}>← All teams</Link>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 28 }}>
         <div>
           <h1 style={{ margin: 0, fontSize: 28, fontWeight: 600, color: '#0f172a' }}>{space.Name}</h1>
           <div style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>
-            {space.Kind} space · {space.Role}
+            {space.Role}
             {settings.last_rebuild_at && settings.last_rebuild_at !== '0001-01-01T00:00:00Z' && (
               <> · last rebuilt {new Date(settings.last_rebuild_at).toLocaleString()}
                 {settings.last_rebuild_status === 'error' && <span style={{ color: '#ef4444' }}> (error)</span>}

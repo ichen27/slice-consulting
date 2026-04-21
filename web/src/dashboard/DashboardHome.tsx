@@ -16,7 +16,7 @@ export function DashboardHome() {
   }, [])
 
   async function handleCreate() {
-    const name = window.prompt('Name for the new shared space?')
+    const name = window.prompt('Name for the new team space?')
     if (!name) return
     try {
       const space = await createSpace(name)
@@ -33,8 +33,8 @@ export function DashboardHome() {
     <div style={{ padding: '48px 40px', maxWidth: 1100, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 28 }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 600, color: '#0f172a' }}>Your spaces</h1>
-          <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: 14 }}>Jump into a workspace or create a new one.</p>
+          <h1 style={{ margin: 0, fontSize: 28, fontWeight: 600, color: '#0f172a' }}>Your teams</h1>
+          <p style={{ margin: '6px 0 0', color: '#64748b', fontSize: 14 }}>Jump into a team space or create a new one.</p>
         </div>
         <button
           onClick={handleCreate}
@@ -50,7 +50,7 @@ export function DashboardHome() {
             boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)',
           }}
         >
-          + New shared space
+          + New team
         </button>
       </div>
 
@@ -78,14 +78,14 @@ export function DashboardHome() {
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <div style={{
                 width: 36, height: 36, borderRadius: 10,
-                background: s.Kind === 'personal' ? 'linear-gradient(135deg, #10b981, #059669)' : 'linear-gradient(135deg, #6366f1, #8b5cf6)',
+                background: gradientFor(s.Name),
                 display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontWeight: 600,
               }}>
                 {s.Name.charAt(0).toUpperCase()}
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600, fontSize: 15, color: '#0f172a' }}>{s.Name}</div>
-                <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.Kind} · {s.Role || 'member'}</div>
+                <div style={{ fontSize: 12, color: '#94a3b8' }}>{s.Role || 'member'}</div>
               </div>
             </div>
             <div style={{ fontSize: 12, color: '#64748b' }}>Open dashboard →</div>
@@ -93,10 +93,26 @@ export function DashboardHome() {
         ))}
         {spaces.length === 0 && (
           <div style={{ padding: 30, color: '#94a3b8', textAlign: 'center', gridColumn: '1 / -1' }}>
-            No spaces yet. Click "New shared space" to create one.
+            No teams yet. Click "New team" to create one.
           </div>
         )}
       </div>
     </div>
   )
+}
+
+// gradientFor picks a stable gradient per space name so the cards are visually
+// distinct without relying on a kind distinction.
+function gradientFor(name: string): string {
+  const palette = [
+    'linear-gradient(135deg, #6366f1, #8b5cf6)',
+    'linear-gradient(135deg, #10b981, #059669)',
+    'linear-gradient(135deg, #f59e0b, #d97706)',
+    'linear-gradient(135deg, #ec4899, #db2777)',
+    'linear-gradient(135deg, #06b6d4, #0891b2)',
+    'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+  ]
+  let h = 0
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
+  return palette[h % palette.length]
 }

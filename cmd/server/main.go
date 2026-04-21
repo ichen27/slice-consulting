@@ -156,7 +156,17 @@ func main() {
 				http.Error(w, `{"error":"token generation failed"}`, http.StatusInternalServerError)
 				return
 			}
-			// Initialize vault directories for the dev user
+			// Ensure the dev user row exists so FK constraints (e.g. spaces.created_by) hold.
+			_ = database.CreateUser("dev-user", "dev@localhost", "Ivan Chen", "")
+			// Bootstrap the team spaces the dev user should land in.
+			personalID, _ := database.EnsurePersonalSpace("dev-user")
+			_ = database.UpdateSpaceName(personalID, "Ivan space")
+			_ = spaces.EnsureDirs(dataDir, personalID)
+
+			_ = database.EnsureSharedSpace("slice-consulting", "Slice Consulting", "dev-user")
+			_ = spaces.WriteSeedIfEmpty(dataDir, "slice-consulting", spaces.SliceConsultingSeed())
+
+			// Initialize legacy vault directories for backward compat.
 			filesystem.InitVault("users/dev-user")
 			os.MkdirAll(dataDir+"/shared", 0755)
 			http.Redirect(w, r, "http://localhost:5173?access_token="+token+"&refresh_token=dev-refresh", http.StatusTemporaryRedirect)

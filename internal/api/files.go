@@ -200,12 +200,23 @@ func (h *FileHandler) IngestFile(w http.ResponseWriter, r *http.Request) {
 	}
 	tmpFile.Close()
 
-	// Run markitdown
-	cmd := exec.Command("markitdown", tmpPath)
-	output, err := cmd.Output()
-	if err != nil {
-		http.Error(w, `{"error":"markitdown conversion failed: `+err.Error()+`"}`, http.StatusInternalServerError)
-		return
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+
+	// Markdown/plaintext pass through as-is; everything else goes through markitdown.
+	var output []byte
+	if ext == ".md" || ext == ".markdown" || ext == ".txt" {
+		output, err = os.ReadFile(tmpPath)
+		if err != nil {
+			http.Error(w, `{"error":"failed to read uploaded file"}`, http.StatusInternalServerError)
+			return
+		}
+	} else {
+		cmd := exec.Command("markitdown", tmpPath)
+		output, err = cmd.Output()
+		if err != nil {
+			http.Error(w, `{"error":"markitdown conversion failed: `+err.Error()+`"}`, http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Derive .md filename from original

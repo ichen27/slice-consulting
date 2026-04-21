@@ -153,6 +153,34 @@ export async function ingestFile(destDir: string, file: File): Promise<{ path: s
   return res.json()
 }
 
+export interface ApiToken {
+  id: number
+  name: string
+  created_at: string
+  last_used_at: string | null
+}
+
+export async function listTokens(): Promise<ApiToken[]> {
+  const res = await apiFetch('/api/tokens')
+  if (!res.ok) throw new Error(`Failed to list tokens: ${res.status}`)
+  return res.json()
+}
+
+export async function createToken(name: string): Promise<{ token: string; name: string }> {
+  const res = await apiFetch('/api/tokens', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  })
+  if (!res.ok) throw new Error(`Failed to create token: ${res.status}`)
+  return res.json()
+}
+
+export async function deleteToken(id: number): Promise<void> {
+  const res = await apiFetch(`/api/tokens/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw new Error(`Failed to delete token: ${res.status}`)
+}
+
 export async function searchFiles(query: string, scope?: string): Promise<SearchResult[]> {
   const params = new URLSearchParams({ q: query })
   if (scope) params.set('scope', scope)

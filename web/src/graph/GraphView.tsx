@@ -78,7 +78,8 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 export function GraphView({ scope, onSelectFile }: GraphViewProps) {
-  const containerRef = useRef<HTMLDivElement>(null)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const roRef = useRef<ResizeObserver | null>(null)
   const fgRef = useRef<ForceGraphMethods<GraphNode, GraphEdge> | undefined>(undefined)
   const [data, setData] = useState<GraphData | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -88,17 +89,22 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
   const [colorBy, setColorBy] = useState<'community' | 'folder'>('community')
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null)
 
+  const didFitRef = useRef(false)
   useEffect(() => {
+    didFitRef.current = false
     apiFetch(`/api/graph?scope=${encodeURIComponent(scope)}`)
       .then(r => r.json())
       .then(d => setData(d))
       .catch(e => setError(e.message))
   }, [scope])
 
-  // Track container size
-  useEffect(() => {
-    if (!containerRef.current) return
-    const el = containerRef.current
+  const setContainerRef = useCallback((el: HTMLDivElement | null) => {
+    if (roRef.current) {
+      roRef.current.disconnect()
+      roRef.current = null
+    }
+    containerRef.current = el
+    if (!el) return
     const update = () => {
       const w = el.clientWidth
       const h = el.clientHeight
@@ -107,7 +113,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
-    return () => ro.disconnect()
+    roRef.current = ro
   }, [])
 
   // Enrich nodes with folder/topGroup
@@ -173,55 +179,32 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
     return m
   }, [data])
 
-  // Seed community centers and configure forces
+  // Configure forces (charge + collision + link distance)
   useEffect(() => {
     const fg = fgRef.current
-    if (!fg || !enriched || !dims) return
-
-    const width = dims.w
-    const height = dims.h
-
-    const comms = Array.from(new Set(enriched.nodes.map(n => n.community)))
-    const commCenters = new Map<number, { x: number; y: number }>()
-    const cols = Math.ceil(Math.sqrt(comms.length))
-    const cellW = width / (cols + 1)
-    const cellH = height / (Math.ceil(comms.length / cols) + 1)
-    comms.forEach((c, i) => {
-      const col = i % cols
-      const row = Math.floor(i / cols)
-      commCenters.set(c, {
-        x: cellW * (col + 1) - width / 2,
-        y: cellH * (row + 1) - height / 2,
-      })
-    })
+    if (!fg || !enriched) return
 
     const linkForce = fg.d3Force('link') as d3.ForceLink<GraphNode, GraphEdge> | undefined
     if (linkForce) {
-      linkForce
-        .distance(d => {
-          if (d.relation === 'shares_data_with') return 70
-          if (d.relation === 'conceptually_related_to') return 120
-          return 90
-        })
-        .strength(d => Math.min(0.25, (d.confidence_score || 0.3) * 0.25))
+      linkForce.distance(d => {
+        if (d.relation === 'shares_data_with') return 60
+        if (d.relation === 'conceptually_related_to') return 100
+        return 80
+      })
     }
 
     const chargeForce = fg.d3Force('charge') as d3.ForceManyBody<GraphNode> | undefined
-    if (chargeForce) chargeForce.strength(-350).distanceMax(600).theta(0.9)
+    if (chargeForce) chargeForce.strength(-200).distanceMax(500)
 
-    fg.d3Force('center', d3.forceCenter(0, 0).strength(0.03))
     fg.d3Force(
       'collision',
       d3.forceCollide<GraphNode>()
-        .radius(d => Math.max(3, Math.min(8, 2 + d.links * 0.8)) + 10)
-        .strength(1)
-        .iterations(2),
+        .radius(d => Math.max(3, Math.min(8, 2 + d.links * 0.8)) + 8)
+        .strength(1),
     )
-    fg.d3Force('commX', d3.forceX<GraphNode>(d => commCenters.get(d.community)?.x || 0).strength(0.08))
-    fg.d3Force('commY', d3.forceY<GraphNode>(d => commCenters.get(d.community)?.y || 0).strength(0.08))
 
     fg.d3ReheatSimulation()
-  }, [enriched, dims])
+  }, [enriched])
 
   // Node canvas render with zoom-based labels
   const nodeCanvasObject = useCallback((node: GraphNode, ctx: CanvasRenderingContext2D, globalScale: number) => {
@@ -335,15 +318,9 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
   const handleEngineStop = useCallback(() => {
     const fg = fgRef.current
     if (!fg) return
-    fg.zoomToFit(400, 40)
-    // Freeze node positions so panning/zooming doesn't jitter the layout
-    if (enriched) {
-      for (const n of enriched.nodes) {
-        n.fx = n.x
-        n.fy = n.y
-      }
-    }
-  }, [enriched])
+    didFitRef.current = true
+    fg.zoomToFit(400, 60)
+  }, [])
 
   const handleZoom = useCallback((t: { k: number }) => {
     setZoomLevel(t.k)
@@ -376,7 +353,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
   const communityList = data.communities || []
 
   return (
-    <div ref={containerRef} style={{
+    <div ref={setContainerRef} style={{
       width: '100%', height: '100%', position: 'relative',
       borderRadius: 16, overflow: 'hidden', background: '#fafbfc',
     }}>
@@ -529,13 +506,8 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
           onNodeClick={(n) => onSelectFile(n.id)}
           onEngineStop={handleEngineStop}
           onZoom={handleZoom}
-          cooldownTicks={100}
-          warmupTicks={200}
-          d3VelocityDecay={0.8}
-          d3AlphaDecay={0.05}
-          d3AlphaMin={0.02}
+          cooldownTicks={300}
           enableNodeDrag={false}
-          onNodeDragEnd={undefined}
           minZoom={0.05}
           maxZoom={8}
         />

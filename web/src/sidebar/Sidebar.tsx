@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { FileTree } from './FileTree'
+import { TokensPanel } from '../settings/TokensPanel'
 import './sidebar.css'
 import { searchFiles, listFiles, createFile, deleteFile, renameFile, type SearchResult } from '../api/client'
 import type { FileEntry } from '../types'
@@ -20,6 +21,7 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
   const [newCategoryName, setNewCategoryName] = useState('')
   const [editingCategory, setEditingCategory] = useState<string | null>(null)
   const [editName, setEditName] = useState('')
+  const [showTokens, setShowTokens] = useState(false)
 
   const userRoot = user ? `users/${user.id}` : null
 
@@ -259,6 +261,7 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
               label="All Spaces"
               onSelect={onSelectFile}
               selectedPath={selectedFile}
+              allowIngest
             />
           </>
         )}
@@ -291,25 +294,43 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
             {user?.email?.split('@')[0] || 'user'}
           </span>
         </div>
-        <button
-          onClick={logout}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: '#94a3b8',
-            cursor: 'pointer',
-            fontSize: 11,
-            fontWeight: 500,
-            padding: '4px 8px',
-            borderRadius: 6,
-            transition: 'all 0.15s ease',
-          }}
-          onMouseEnter={e => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.background = '#fef2f2' }}
-          onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'none' }}
-        >
-          Sign out
-        </button>
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            onClick={() => setShowTokens(true)}
+            title="API tokens"
+            style={{
+              background: 'none', border: 'none', color: '#94a3b8',
+              cursor: 'pointer', padding: '4px 6px', borderRadius: 6,
+              display: 'flex', alignItems: 'center',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color = '#6366f1'; e.currentTarget.style.background = '#eef2ff' }}
+            onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'none' }}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+          </button>
+          <button
+            onClick={logout}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#94a3b8',
+              cursor: 'pointer',
+              fontSize: 11,
+              fontWeight: 500,
+              padding: '4px 8px',
+              borderRadius: 6,
+              transition: 'all 0.15s ease',
+            }}
+            onMouseEnter={e => { e.currentTarget.style.color = '#ef4444'; e.currentTarget.style.background = '#fef2f2' }}
+            onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'none' }}
+          >
+            Sign out
+          </button>
+        </div>
       </div>
+      {showTokens && <TokensPanel onClose={() => setShowTokens(false)} />}
     </aside>
   )
 }
