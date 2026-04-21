@@ -16,15 +16,34 @@ import (
 
 	"slice-consulting/internal/api"
 	"slice-consulting/internal/auth"
+	"slice-consulting/internal/dashboard"
 	"slice-consulting/internal/db"
 	"slice-consulting/internal/graph"
 	"slice-consulting/internal/mcp"
 	"slice-consulting/internal/search"
+	"slice-consulting/internal/spaces"
 	"slice-consulting/internal/store"
 	"slice-consulting/internal/ws"
 )
 
 func main() {
+	// Admin: migrate legacy users/<id> + shared/ layout into spaces/<id>/notes/.
+	// Idempotent. Run manually when ready: `./bin/server migrate-spaces`.
+	if len(os.Args) > 1 && os.Args[1] == "migrate-spaces" {
+		dataDir := envOr("DATA_DIR", "./data")
+		dbPath := envOr("DB_PATH", "./slice.db")
+		database, err := db.Open(dbPath)
+		if err != nil {
+			log.Fatalf("open db: %v", err)
+		}
+		defer database.Close()
+		if err := spaces.MigrateLegacyLayout(database.DB, dataDir); err != nil {
+			log.Fatalf("migrate: %v", err)
+		}
+		log.Println("migrate-spaces: done")
+		return
+	}
+
 	// MCP mode: serve JSON-RPC 2.0 over stdio
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
 		apiKey := os.Getenv("SLICE_API_KEY")
@@ -32,11 +51,27 @@ func main() {
 			log.Fatal("SLICE_API_KEY environment variable required for MCP mode")
 		}
 		dataDir := envOr("DATA_DIR", "./data")
+		dbPath := envOr("DB_PATH", "./slice.db")
+
+		database, err := db.Open(dbPath)
+		if err != nil {
+			log.Fatalf("Failed to open database: %v", err)
+		}
+		defer database.Close()
+
+		user, err := database.GetUserByAPIKey(apiKey)
+		if err != nil {
+			log.Fatalf("SLICE_API_KEY not recognized")
+		}
+
 		filesystem := store.NewFilesystem(dataDir)
 		searchSvc := search.New(dataDir)
 		storeAdapter := mcp.NewFilesystemAdapter(filesystem)
 		searchAdapter := mcp.NewSearchAdapter(searchSvc)
-		mcpSrv := mcp.NewServer(storeAdapter, searchAdapter, apiKey)
+		scopedStore := mcp.NewScopedStore(storeAdapter, user.ID)
+		scopedSearch := mcp.NewScopedSearcher(searchAdapter, user.ID)
+		mcpSrv := mcp.NewServer(scopedStore, scopedSearch, apiKey)
+		log.Printf("MCP server started for user %s (%s)", user.Email, user.ID)
 		mcpSrv.Serve(bufio.NewReader(os.Stdin), os.Stdout)
 		return
 	}
@@ -63,7 +98,11 @@ func main() {
 	relay := ws.NewRelay(sessions)
 
 	fileHandler := api.NewFileHandler(filesystem, sessions)
+	tokenHandler := api.NewTokenHandler(database)
 	searchSvc := search.New(dataDir)
+
+	rebuildEngine := dashboard.NewEngine(dataDir, dashboard.NewLLMClient())
+	dashboardHandler := api.NewDashboardHandler(database, rebuildEngine, dataDir)
 
 	go func() {
 		ticker := time.NewTicker(10 * time.Second)
@@ -235,6 +274,17 @@ func main() {
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(map[string]string{"result": string(output)})
 		})
+
+		r.Get("/tokens", tokenHandler.List)
+		r.Post("/tokens", tokenHandler.Create)
+		r.Delete("/tokens/{id}", tokenHandler.Delete)
+
+		r.Get("/spaces", dashboardHandler.ListSpaces)
+		r.Post("/spaces", dashboardHandler.CreateSpace)
+		r.Get("/spaces/{id}", dashboardHandler.GetSpace)
+		r.Get("/spaces/{id}/index/{kind}", dashboardHandler.GetIndex)
+		r.Post("/spaces/{id}/rebuild", dashboardHandler.Rebuild)
+		r.Get("/spaces/{id}/stats", dashboardHandler.Stats)
 
 		r.Get("/search", func(w http.ResponseWriter, r *http.Request) {
 			query := r.URL.Query().Get("q")
