@@ -25,7 +25,7 @@ export function IndexView() {
 
   return (
     <div style={{ padding: 40, maxWidth: 1200, margin: '0 auto' }}>
-      <Link to={`/w/${spaceId}`} style={{ fontSize: 13, color: '#6366f1', textDecoration: 'none' }}>← Dashboard</Link>
+      <Link to={`/w/${spaceId}`} style={{ fontSize: 13, color: '#F29A2E', textDecoration: 'none' }}>← Dashboard</Link>
       <h1 style={{ margin: '12px 0 20px', fontSize: 26, fontWeight: 600 }}>{TITLES[kind as IndexKind]}</h1>
 
       {res.warnings.length > 0 && (

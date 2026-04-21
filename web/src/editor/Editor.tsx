@@ -261,7 +261,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, fontSize: 11, color: '#94a3b8' }}>
           {saving ? (
             <>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F29A2E" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}>
                 <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
               </svg>
               Saving…
@@ -281,18 +281,18 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
       <div ref={editorWrapRef} style={{ position: 'relative' }}>
         <style>{`
           a.wikilink {
-            color: #7c3aed;
+            color: #B05A0F;
             text-decoration: none;
-            background: rgba(124, 58, 237, 0.08);
+            background: rgba(176,90,15, 0.08);
             padding: 1px 4px;
             border-radius: 4px;
-            border-bottom: 1px dashed rgba(124, 58, 237, 0.4);
+            border-bottom: 1px dashed rgba(176,90,15, 0.4);
             cursor: pointer;
             transition: background 0.15s ease, color 0.15s ease;
           }
           a.wikilink:hover {
-            background: rgba(124, 58, 237, 0.16);
-            color: #6d28d9;
+            background: rgba(176,90,15, 0.16);
+            color: #B05A0F;
           }
           .wikilink-popup {
             position: absolute;
@@ -311,7 +311,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
             animation: fadeIn 0.12s ease;
           }
           .wikilink-popup a {
-            color: #c4b5fd;
+            color: #F9C97A;
             text-decoration: none;
             font-weight: 500;
             cursor: pointer;

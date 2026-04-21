@@ -47,21 +47,21 @@ interface GraphViewProps {
 }
 
 const PALETTE = [
-  '#6366f1', '#8b5cf6', '#a855f7', '#ec4899',
+  '#F29A2E', '#E07A1F', '#a855f7', '#ec4899',
   '#f43f5e', '#ef4444', '#f97316', '#f59e0b',
   '#eab308', '#84cc16', '#22c55e', '#10b981',
   '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6',
-  '#2563eb', '#7c3aed', '#c026d3', '#d946ef',
+  '#2563eb', '#B05A0F', '#c026d3', '#d946ef',
   '#e11d48', '#fb923c', '#34d399', '#38bdf8',
 ]
 
 const RELATION_STYLES: Record<string, { color: string; dash: number[]; width: number }> = {
-  references: { color: '#6366f1', dash: [], width: 1.5 },
+  references: { color: '#F29A2E', dash: [], width: 1.5 },
   conceptually_related_to: { color: '#f59e0b', dash: [4, 3], width: 1 },
   shares_data_with: { color: '#94a3b8', dash: [2, 2], width: 0.6 },
   calls: { color: '#ef4444', dash: [], width: 1.5 },
   implements: { color: '#22c55e', dash: [], width: 1.5 },
-  cites: { color: '#8b5cf6', dash: [6, 3], width: 1.2 },
+  cites: { color: '#E07A1F', dash: [6, 3], width: 1.2 },
   semantically_similar_to: { color: '#f97316', dash: [4, 3], width: 1 },
 }
 
@@ -391,7 +391,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
                 fontSize: 11,
                 fontWeight: 500,
                 cursor: 'pointer',
-                background: colorBy === mode ? '#6366f1' : 'transparent',
+                background: colorBy === mode ? '#F29A2E' : 'transparent',
                 color: colorBy === mode ? '#fff' : '#64748b',
                 transition: 'all 0.15s',
               }}
@@ -406,14 +406,14 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         <div style={{
           position: 'absolute', top: 14, right: 14, zIndex: 11,
           background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(12px)',
-          borderRadius: 12, padding: '12px 16px', border: '1px solid #e0e7ff',
-          boxShadow: '0 2px 12px rgba(99,102,241,0.1)',
+          borderRadius: 12, padding: '12px 16px', border: '1px solid #FEF0D7',
+          boxShadow: '0 2px 12px rgba(242,154,46,0.1)',
           maxWidth: 320, minWidth: 180,
         }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 4 }}>
             {hoveredNode.label}
           </div>
-          <div style={{ fontSize: 11, color: '#6366f1', fontWeight: 500, marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: '#F29A2E', fontWeight: 500, marginBottom: 6 }}>
             {hoveredNode.community}
           </div>
           {hoveredNode.edges.length > 0 && (

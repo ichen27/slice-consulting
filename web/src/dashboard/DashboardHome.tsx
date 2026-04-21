@@ -40,14 +40,14 @@ export function DashboardHome() {
           onClick={handleCreate}
           style={{
             padding: '10px 18px',
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
+            background: 'linear-gradient(135deg, #F29A2E 0%, #E07A1F 100%)',
             color: 'white',
             border: 'none',
             borderRadius: 10,
             fontWeight: 500,
             fontSize: 14,
             cursor: 'pointer',
-            boxShadow: '0 2px 8px rgba(99, 102, 241, 0.3)',
+            boxShadow: '0 2px 8px rgba(242,154,46, 0.3)',
           }}
         >
           + New team
@@ -105,12 +105,12 @@ export function DashboardHome() {
 // distinct without relying on a kind distinction.
 function gradientFor(name: string): string {
   const palette = [
-    'linear-gradient(135deg, #6366f1, #8b5cf6)',
+    'linear-gradient(135deg, #F29A2E, #E07A1F)',
     'linear-gradient(135deg, #10b981, #059669)',
     'linear-gradient(135deg, #f59e0b, #d97706)',
     'linear-gradient(135deg, #ec4899, #db2777)',
     'linear-gradient(135deg, #06b6d4, #0891b2)',
-    'linear-gradient(135deg, #8b5cf6, #6d28d9)',
+    'linear-gradient(135deg, #E07A1F, #B05A0F)',
   ]
   let h = 0
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0

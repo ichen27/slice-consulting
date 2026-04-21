@@ -271,7 +271,7 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
               cursor: 'pointer', padding: '4px 6px', borderRadius: 6,
               display: 'flex', alignItems: 'center',
             }}
-            onMouseEnter={e => { e.currentTarget.style.color = '#6366f1'; e.currentTarget.style.background = '#eef2ff' }}
+            onMouseEnter={e => { e.currentTarget.style.color = '#E07A1F'; e.currentTarget.style.background = '#FEF0D7' }}
             onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'none' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -337,7 +337,7 @@ function CategoryHeader({ title, onAdd }: { title: string; onAdd: () => void }) 
             color: '#94a3b8',
             transition: 'all 0.15s ease',
           }}
-          onMouseEnter={e => { e.currentTarget.style.color = '#6366f1'; e.currentTarget.style.background = '#eef2ff' }}
+          onMouseEnter={e => { e.currentTarget.style.color = '#E07A1F'; e.currentTarget.style.background = '#FEF0D7' }}
           onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'transparent' }}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -401,12 +401,12 @@ function CategoryItem({
             fontSize: 13,
             fontWeight: 500,
             padding: '5px 10px',
-            border: '1px solid #c7d2fe',
+            border: '1px solid #F9C97A',
             borderRadius: 8,
             outline: 'none',
             background: '#fff',
-            boxShadow: '0 0 0 3px rgba(99,102,241,0.08)',
-            color: '#1e293b',
+            boxShadow: '0 0 0 3px rgba(242,154,46,0.15)',
+            color: '#0B0B0B',
           }}
         />
       </div>
@@ -508,12 +508,12 @@ function NewCategoryInput({
           width: '100%',
           fontSize: 13,
           padding: '6px 10px',
-          border: '1px solid #c7d2fe',
+          border: '1px solid #F9C97A',
           borderRadius: 8,
           outline: 'none',
           background: '#fff',
-          boxShadow: '0 0 0 3px rgba(99,102,241,0.08)',
-          color: '#1e293b',
+          boxShadow: '0 0 0 3px rgba(242,154,46,0.15)',
+          color: '#0B0B0B',
         }}
       />
     </div>

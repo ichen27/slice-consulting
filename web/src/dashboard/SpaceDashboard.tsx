@@ -53,7 +53,7 @@ export function SpaceDashboard() {
   return (
     <div style={{ padding: '40px 40px', maxWidth: 1200, margin: '0 auto' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-        <Link to="/" style={{ fontSize: 13, color: '#6366f1', textDecoration: 'none' }}>← All teams</Link>
+        <Link to="/" style={{ fontSize: 13, color: '#F29A2E', textDecoration: 'none' }}>← All teams</Link>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 28 }}>
         <div>

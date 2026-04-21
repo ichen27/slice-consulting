@@ -60,13 +60,13 @@ export function DeepView() {
       <Sidebar onSelectFile={handleSelectFile} selectedFile={currentFile} rootPath={rootPath} title={title} />
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 28px 0' }}>
-          <Link to="/" style={{ fontSize: 13, color: '#6366f1', textDecoration: 'none' }}>← Dashboard</Link>
+          <Link to="/" style={{ fontSize: 13, color: '#F29A2E', textDecoration: 'none' }}>← Dashboard</Link>
           <button
             onClick={() => setShowGraph(g => !g)}
             style={{
               padding: '7px 16px', fontSize: 13, fontWeight: 500,
               border: showGraph ? 'none' : '1px solid #e2e8f0', borderRadius: 9,
-              background: showGraph ? 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)' : '#fff',
+              background: showGraph ? 'linear-gradient(135deg, #F29A2E 0%, #E07A1F 100%)' : '#fff',
               color: showGraph ? '#fff' : '#475569', cursor: 'pointer',
             }}
           >
