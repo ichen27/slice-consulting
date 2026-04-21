@@ -85,6 +85,35 @@ func migrate(db *sql.DB) error {
 		role TEXT NOT NULL CHECK(role IN ('owner', 'editor', 'viewer')),
 		PRIMARY KEY (space_id, user_id)
 	);
+
+	CREATE TABLE IF NOT EXISTS chat_threads (
+		id TEXT PRIMARY KEY,
+		user_id TEXT NOT NULL,
+		title TEXT NOT NULL DEFAULT 'New chat',
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_chat_threads_user ON chat_threads(user_id, updated_at DESC);
+
+	CREATE TABLE IF NOT EXISTS chat_messages (
+		id TEXT PRIMARY KEY,
+		thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+		role TEXT NOT NULL,
+		content TEXT NOT NULL,
+		tool_calls TEXT,
+		tool_call_id TEXT,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX IF NOT EXISTS idx_chat_messages_thread ON chat_messages(thread_id, created_at);
+
+	CREATE TABLE IF NOT EXISTS user_llm_settings (
+		user_id TEXT PRIMARY KEY,
+		provider TEXT NOT NULL,
+		model TEXT NOT NULL,
+		api_key_encrypted BLOB,
+		base_url TEXT,
+		updated_at INTEGER NOT NULL
+	);
 	`
 	if _, err := db.Exec(schema); err != nil {
 		return err
@@ -145,6 +174,41 @@ func (d *Database) EnsurePersonalSpace(userID string) (string, error) {
 		return "", err
 	}
 	return id, nil
+}
+
+// UpdateSpaceName sets the display name of a space.
+func (d *Database) UpdateSpaceName(spaceID, name string) error {
+	_, err := d.DB.Exec(`UPDATE spaces SET name = ? WHERE id = ?`, name, spaceID)
+	return err
+}
+
+// EnsureSharedSpace creates a shared space with the given id/slug/name if it
+// doesn't exist, adds ownerUserID as owner, and returns the id. Idempotent.
+func (d *Database) EnsureSharedSpace(id, name, ownerUserID string) error {
+	tx, err := d.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var existing string
+	err = tx.QueryRow(`SELECT id FROM spaces WHERE id = ?`, id).Scan(&existing)
+	if err == sql.ErrNoRows {
+		if _, err := tx.Exec(
+			`INSERT INTO spaces (id, slug, name, created_by, kind) VALUES (?, ?, ?, ?, 'shared')`,
+			id, id, name, ownerUserID,
+		); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(
+		`INSERT OR IGNORE INTO space_members (space_id, user_id, role) VALUES (?, ?, 'owner')`,
+		id, ownerUserID,
+	); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // IsSpaceMember reports whether the user is a member of the given space.
