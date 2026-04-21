@@ -1,3 +1,5 @@
+import { SliceMark } from '../brand/SliceLogo'
+
 export function LoginPage() {
   return (
     <div style={{
@@ -6,17 +8,16 @@ export function LoginPage() {
       alignItems: 'center',
       justifyContent: 'center',
       height: '100vh',
-      background: '#ffffff',
+      background: '#F6F4EF',
       position: 'relative',
       overflow: 'hidden',
     }}>
-      {/* Subtle gradient orbs */}
       <div style={{
         position: 'absolute',
         width: 500,
         height: 500,
         borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(99, 102, 241, 0.06) 0%, transparent 70%)',
+        background: 'radial-gradient(circle, rgba(242, 154, 46, 0.10) 0%, transparent 70%)',
         top: -100,
         right: -100,
         pointerEvents: 'none',
@@ -26,7 +27,7 @@ export function LoginPage() {
         width: 400,
         height: 400,
         borderRadius: '50%',
-        background: 'radial-gradient(circle, rgba(139, 92, 246, 0.05) 0%, transparent 70%)',
+        background: 'radial-gradient(circle, rgba(224, 122, 31, 0.08) 0%, transparent 70%)',
         bottom: -50,
         left: -50,
         pointerEvents: 'none',
@@ -36,47 +37,37 @@ export function LoginPage() {
         background: '#fff',
         borderRadius: 20,
         padding: '48px 44px',
-        border: '1px solid #f1f5f9',
-        boxShadow: '0 4px 24px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02)',
+        border: '1px solid #ECE7DB',
+        boxShadow: '0 8px 32px rgba(11, 11, 11, 0.06), 0 1px 2px rgba(11, 11, 11, 0.04)',
         width: 400,
         textAlign: 'center',
         position: 'relative',
         animation: 'fadeIn 0.5s ease',
       }}>
-        {/* Logo */}
-        <div style={{
-          width: 44,
-          height: 44,
-          borderRadius: 12,
-          background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          margin: '0 auto 20px',
-          boxShadow: '0 4px 12px rgba(99, 102, 241, 0.25)',
-        }}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-          </svg>
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+          <SliceMark size={56} />
         </div>
 
         <div style={{
-          fontSize: 24,
-          fontWeight: 700,
-          marginBottom: 6,
-          color: '#0f172a',
-          letterSpacing: '-0.03em',
+          fontSize: 22,
+          fontWeight: 800,
+          marginBottom: 4,
+          color: '#0B0B0B',
+          letterSpacing: '0.04em',
+          fontFamily: '"Helvetica Neue", Helvetica, Arial, sans-serif',
         }}>
-          Slice
+          SLICE CONSULTING
         </div>
-        <p style={{ color: '#64748b', marginBottom: 36, fontSize: 14, lineHeight: 1.5 }}>
+        <div style={{ fontSize: 10, color: '#6B6B6B', letterSpacing: '0.22em', fontWeight: 600, marginBottom: 28 }}>
+          SYRACUSE UNIVERSITY
+        </div>
+        <p style={{ color: '#6B6B6B', marginBottom: 32, fontSize: 14, lineHeight: 1.5 }}>
           Sign in to your workspace
         </p>
 
         <a href="/api/auth/google/login" style={btnStyle}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = '#c7d2fe'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)' }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)' }}
+          onMouseEnter={e => { e.currentTarget.style.borderColor = '#F29A2E'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(242,154,46,0.12)' }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = '#ECE7DB'; e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)' }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" style={{ marginRight: 10, flexShrink: 0 }}>
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"/>
@@ -88,8 +79,8 @@ export function LoginPage() {
         </a>
 
         <a href="/api/auth/github/login" style={btnStyle}
-          onMouseEnter={e => { e.currentTarget.style.borderColor = '#c7d2fe'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.06)' }}
-          onMouseLeave={e => { e.currentTarget.style.borderColor = '#e2e8f0'; e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)' }}
+          onMouseEnter={e => { e.currentTarget.style.borderColor = '#F29A2E'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(242,154,46,0.12)' }}
+          onMouseLeave={e => { e.currentTarget.style.borderColor = '#ECE7DB'; e.currentTarget.style.boxShadow = '0 1px 2px rgba(0,0,0,0.04)' }}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="#1e293b" style={{ marginRight: 10, flexShrink: 0 }}>
             <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/>
@@ -146,12 +137,12 @@ const btnStyle: React.CSSProperties = {
   marginBottom: 10,
   fontSize: 14,
   fontWeight: 500,
-  border: '1px solid #e2e8f0',
+  border: '1px solid #ECE7DB',
   borderRadius: 12,
   background: '#fff',
   cursor: 'pointer',
   textDecoration: 'none',
-  color: '#1e293b',
+  color: '#0B0B0B',
   transition: 'all 0.2s ease',
   boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
 }
