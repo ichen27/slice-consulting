@@ -110,53 +110,34 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
   return (
     <aside style={{
       width: 280,
-      borderRight: '1px solid #f1f5f9',
+      borderRight: '1px solid #ECE7DB',
       display: 'flex',
       flexDirection: 'column',
       height: '100vh',
-      background: '#fafbfc',
+      background: '#F6F4EF',
     }}>
       {/* Logo */}
       <div style={{
-        padding: '20px 20px 16px',
-        borderBottom: '1px solid #f1f5f9',
+        padding: '18px 18px 14px',
+        borderBottom: '1px solid #ECE7DB',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{
-            width: 28,
-            height: 28,
-            borderRadius: 8,
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 1px 3px rgba(99, 102, 241, 0.3)',
-          }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            </svg>
-          </div>
-          <span style={{
-            fontSize: 16,
-            fontWeight: 700,
-            letterSpacing: '-0.02em',
-            color: '#0f172a',
-          }}>Slice</span>
+          <SliceMark size={32} />
+          <SliceWordmark compact />
         </div>
       </div>
 
       {/* Search */}
-      <div style={{ padding: '12px 14px', borderBottom: '1px solid #f1f5f9' }}>
+      <div style={{ padding: '12px 14px', borderBottom: '1px solid #ECE7DB' }}>
         <div style={{
           position: 'relative',
           borderRadius: 10,
-          border: `1px solid ${searchFocused ? '#c7d2fe' : '#e2e8f0'}`,
+          border: `1px solid ${searchFocused ? '#F9C97A' : '#ECE7DB'}`,
           background: '#fff',
           transition: 'all 0.2s ease',
-          boxShadow: searchFocused ? '0 0 0 3px rgba(99, 102, 241, 0.08)' : 'none',
+          boxShadow: searchFocused ? '0 0 0 3px rgba(242, 154, 46, 0.15)' : 'none',
         }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={searchFocused ? '#6366f1' : '#94a3b8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 10, top: 9, transition: 'stroke 0.2s' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={searchFocused ? '#E07A1F' : '#94a3b8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 10, top: 9, transition: 'stroke 0.2s' }}>
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
           <input
@@ -205,10 +186,10 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
                   marginBottom: 2,
                   transition: 'all 0.15s ease',
                 }}
-                onMouseEnter={e => { e.currentTarget.style.background = '#f1f5f9' }}
+                onMouseEnter={e => { e.currentTarget.style.background = '#FAF3E4' }}
                 onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
               >
-                <div style={{ fontSize: 13, fontWeight: 500, color: '#0f172a', marginBottom: 3 }}>
+                <div style={{ fontSize: 13, fontWeight: 500, color: '#0B0B0B', marginBottom: 3 }}>
                   {result.path.split('/').pop()}
                 </div>
                 <div style={{ fontSize: 11, color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -257,7 +238,7 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
       {/* Footer */}
       <div style={{
         padding: '14px 18px',
-        borderTop: '1px solid #f1f5f9',
+        borderTop: '1px solid #ECE7DB',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -267,13 +248,13 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
             width: 24,
             height: 24,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%)',
+            background: 'linear-gradient(135deg, #FEF0D7 0%, #F9C97A 100%)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: 11,
             fontWeight: 600,
-            color: '#4338ca',
+            color: '#B05A0F',
           }}>
             {user?.email?.charAt(0).toUpperCase() || 'U'}
           </div>
