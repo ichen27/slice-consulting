@@ -1,25 +1,31 @@
-// DeepView preserves the original sidebar + editor experience so users can
-// still open/edit notes as before. Reached via /w/:spaceId/notes.
-//
-// NOTE: the existing Sidebar targets `users/<userId>` directly. Once the
-// legacy→spaces migration runs, Sidebar will be updated to accept a
-// space-scoped root path. Until then this view still points at the personal
-// vault and is identical in behaviour to the pre-dashboard UI.
+// DeepView is the notes browser + editor scoped to a single space.
+// Reached via /w/:spaceId/notes.
 
 import { useState, useCallback, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { Sidebar } from '../sidebar/Sidebar'
 import { Editor } from '../editor/Editor'
 import { GraphView } from '../graph/GraphView'
 import { readFile, writeFile } from '../api/client'
+import { getSpace, type SpaceDetail } from './api'
 
 export function DeepView() {
   const { user } = useAuth()
+  const { spaceId = '' } = useParams()
+  const [detail, setDetail] = useState<SpaceDetail | null>(null)
   const [currentFile, setCurrentFile] = useState<string | null>(null)
   const [fileContent, setFileContent] = useState<string>('')
   const [fileEtag, setFileEtag] = useState<string>('')
   const [showGraph, setShowGraph] = useState(false)
+
+  useEffect(() => {
+    if (!spaceId) return
+    getSpace(spaceId).then(setDetail).catch(() => {})
+  }, [spaceId])
+
+  const rootPath = spaceId ? `spaces/${spaceId}/notes` : ''
+  const title = detail?.space.Name || 'Notes'
 
   const handleSelectFile = useCallback(async (path: string) => {
     try {
@@ -51,7 +57,7 @@ export function DeepView() {
 
   return (
     <div style={{ display: 'flex', height: '100vh', background: '#fff' }}>
-      <Sidebar onSelectFile={handleSelectFile} selectedFile={currentFile} />
+      <Sidebar onSelectFile={handleSelectFile} selectedFile={currentFile} rootPath={rootPath} title={title} />
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 28px 0' }}>
           <Link to="/" style={{ fontSize: 13, color: '#6366f1', textDecoration: 'none' }}>← Dashboard</Link>
@@ -69,7 +75,7 @@ export function DeepView() {
         </div>
         <div style={{ flex: 1, padding: '0 28px 28px' }}>
           {showGraph ? (
-            <GraphView scope={user ? `users/${user.id}` : ''} onSelectFile={handleSelectFile} />
+            <GraphView scope={rootPath} onSelectFile={handleSelectFile} />
           ) : currentFile ? (
             <Editor key={currentFile} filePath={currentFile} initialContent={fileContent} etag={fileEtag} userName={user.name} onSave={handleSave} />
           ) : (

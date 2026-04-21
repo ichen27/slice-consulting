@@ -27,6 +27,12 @@ func GetClaims(ctx context.Context) *Claims {
 	return claims
 }
 
+// WithClaims is a helper for tests and non-middleware paths that need to
+// attach a Claims value to a context.
+func WithClaims(ctx context.Context, c *Claims) context.Context {
+	return context.WithValue(ctx, claimsKey, c)
+}
+
 func (m *Middleware) RequireAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		authHeader := r.Header.Get("Authorization")

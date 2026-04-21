@@ -220,48 +220,35 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
 
         {searchQuery.length < 2 && (
           <>
-            {user && (
-              <>
-                <CategoryHeader
-                  title="My Vault"
-                  onAdd={() => setShowNewCategory(true)}
-                />
+            <CategoryHeader
+              title={title}
+              onAdd={() => setShowNewCategory(true)}
+            />
 
-                {showNewCategory && (
-                  <NewCategoryInput
-                    value={newCategoryName}
-                    onChange={setNewCategoryName}
-                    onSubmit={handleCreateCategory}
-                    onCancel={() => { setShowNewCategory(false); setNewCategoryName('') }}
-                  />
-                )}
-
-                {categories.map(cat => (
-                  <CategoryItem
-                    key={cat.path}
-                    entry={cat}
-                    editing={editingCategory === cat.path}
-                    editName={editName}
-                    onStartRename={() => { setEditingCategory(cat.path); setEditName(cat.name) }}
-                    onEditNameChange={setEditName}
-                    onFinishRename={(newName) => handleRenameCategory(cat.path, newName)}
-                    onCancelRename={() => setEditingCategory(null)}
-                    onDelete={() => handleDeleteCategory(cat.path, cat.name)}
-                    onSelect={onSelectFile}
-                    selectedPath={selectedFile}
-                  />
-                ))}
-              </>
+            {showNewCategory && (
+              <NewCategoryInput
+                value={newCategoryName}
+                onChange={setNewCategoryName}
+                onSubmit={handleCreateCategory}
+                onCancel={() => { setShowNewCategory(false); setNewCategoryName('') }}
+              />
             )}
 
-            <SectionLabel style={{ marginTop: 20 }}>Shared</SectionLabel>
-            <FileTree
-              rootPath="shared"
-              label="All Spaces"
-              onSelect={onSelectFile}
-              selectedPath={selectedFile}
-              allowIngest
-            />
+            {categories.map(cat => (
+              <CategoryItem
+                key={cat.path}
+                entry={cat}
+                editing={editingCategory === cat.path}
+                editName={editName}
+                onStartRename={() => { setEditingCategory(cat.path); setEditName(cat.name) }}
+                onEditNameChange={setEditName}
+                onFinishRename={(newName) => handleRenameCategory(cat.path, newName)}
+                onCancelRename={() => setEditingCategory(null)}
+                onDelete={() => handleDeleteCategory(cat.path, cat.name)}
+                onSelect={onSelectFile}
+                selectedPath={selectedFile}
+              />
+            ))}
           </>
         )}
       </div>
@@ -551,18 +538,3 @@ function NewCategoryInput({
   )
 }
 
-function SectionLabel({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
-  return (
-    <div style={{
-      fontSize: 10,
-      fontWeight: 600,
-      color: '#94a3b8',
-      textTransform: 'uppercase',
-      letterSpacing: '0.08em',
-      padding: '12px 10px 6px',
-      ...style,
-    }}>
-      {children}
-    </div>
-  )
-}
