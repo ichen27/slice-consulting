@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from '../auth/AuthProvider'
-import { FileTree, Tooltip } from './FileTree'
+import { FileTree } from './FileTree'
+import './sidebar.css'
 import { searchFiles, listFiles, createFile, deleteFile, renameFile, type SearchResult } from '../api/client'
 import type { FileEntry } from '../types'
 
@@ -469,28 +470,13 @@ function MiniIconButton({
   title: string
   danger?: boolean
 }) {
-  const [hovered, setHovered] = useState(false)
   return (
     <span
+      className={`slice-icon-btn slice-icon-btn--mini${danger ? ' slice-icon-btn--danger' : ''}`}
+      data-tip={title}
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 20,
-        height: 20,
-        borderRadius: 5,
-        cursor: 'pointer',
-        color: danger ? (hovered ? '#ef4444' : '#94a3b8') : (hovered ? '#6366f1' : '#94a3b8'),
-        background: hovered ? (danger ? '#fef2f2' : '#eef2ff') : 'transparent',
-        transition: 'all 0.15s ease',
-      }}
     >
       {children}
-      {hovered && <Tooltip label={title} />}
     </span>
   )
 }

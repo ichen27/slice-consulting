@@ -91,15 +91,20 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest,
   const [expanded, setExpanded] = useState(true)
   const [showNewInput, setShowNewInput] = useState<'file' | 'folder' | null>(null)
   const [newName, setNewName] = useState('')
-  const [hovered, setHovered] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [ingesting, setIngesting] = useState(false)
   const ingestInputRef = useRef<HTMLInputElement>(null)
 
   const refresh = useCallback(() => {
-    setLoading(true)
     listFiles(rootPath)
-      .then(setEntries)
+      .then(next => {
+        setEntries(prev => {
+          if (prev.length === next.length && prev.every((e, i) => e.path === next[i].path && e.is_dir === next[i].is_dir && e.name === next[i].name)) {
+            return prev
+          }
+          return next
+        })
+      })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
   }, [rootPath])
@@ -170,22 +175,15 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest,
         <div
           {...dndProps(rootPath)}
           {...dropTargetProps(rootPath, setDragOver)}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
+          className={`slice-row slice-row--category${dragOver ? ' slice-row--dragover' : ''}`}
           style={{
             padding: '6px 10px',
             fontSize: 13,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            fontWeight: 500,
-            borderRadius: 8,
             cursor: 'pointer',
-            color: dragOver ? '#4338ca' : '#334155',
-            transition: 'all 0.15s ease',
-            background: dragOver ? '#e0e7ff' : hovered ? '#f1f5f9' : 'transparent',
-            outline: dragOver ? '2px dashed #6366f1' : 'none',
-            outlineOffset: dragOver ? '-2px' : 0,
+            color: '#334155',
           }}
         >
           <span
@@ -230,8 +228,7 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest,
               </svg>
             </IconButton>
           )}
-          {hovered && (
-            <span style={{ display: 'flex', gap: 1, flexShrink: 0 }}>
+          <span className="slice-row-actions">
               <IconButton
                 title="New file"
                 onClick={(e) => { e.stopPropagation(); setExpanded(true); void createUntitledIn(rootPath, onSelect, entries) }}
@@ -250,7 +247,6 @@ export function FileTree({ rootPath, label, onSelect, selectedPath, allowIngest,
               </IconButton>
               {extraActions}
             </span>
-          )}
         </div>
       )}
       {expanded && (
@@ -306,7 +302,6 @@ function DirectoryNode({
   onDelete: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [hovered, setHovered] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [showNewInput, setShowNewInput] = useState<'file' | 'folder' | null>(null)
   const [newName, setNewName] = useState('')
@@ -334,8 +329,7 @@ function DirectoryNode({
       <div
         {...dndProps(entry.path)}
         {...dropTargetProps(entry.path, setDragOver)}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+        className={`slice-row${dragOver ? ' slice-row--dragover' : ''}`}
         style={{
           padding: '4px 10px',
           cursor: 'pointer',
@@ -343,12 +337,7 @@ function DirectoryNode({
           display: 'flex',
           alignItems: 'center',
           gap: 6,
-          borderRadius: 7,
-          transition: 'all 0.12s ease',
-          background: dragOver ? '#e0e7ff' : hovered ? '#f1f5f9' : 'transparent',
-          outline: dragOver ? '2px dashed #6366f1' : 'none',
-          outlineOffset: dragOver ? '-2px' : 0,
-          color: dragOver ? '#4338ca' : '#334155',
+          color: '#334155',
         }}
       >
         <span
@@ -384,8 +373,7 @@ function DirectoryNode({
         >
           {entry.name}
         </span>
-        {hovered && (
-          <span style={{ display: 'flex', gap: 1 }}>
+        <span className="slice-row-actions">
             <IconButton
               title="New file"
               onClick={(e) => {
@@ -409,7 +397,6 @@ function DirectoryNode({
               </svg>
             </IconButton>
           </span>
-        )}
       </div>
       {expanded && (
         <div style={{ paddingLeft: 16 }}>
@@ -445,14 +432,11 @@ function FileNode({
   selected: boolean
   onDelete: () => void
 }) {
-  const [hovered, setHovered] = useState(false)
-
   return (
     <div
       {...dndProps(entry.path)}
       onClick={() => onSelect(entry.path)}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      className="slice-row"
       style={{
         padding: '5px 10px 5px 24px',
         cursor: 'pointer',
@@ -460,9 +444,7 @@ function FileNode({
         display: 'flex',
         alignItems: 'center',
         gap: 7,
-        borderRadius: 7,
-        transition: 'all 0.12s ease',
-        background: selected ? '#eef2ff' : hovered ? '#f8fafc' : 'transparent',
+        background: selected ? '#eef2ff' : undefined,
         color: selected ? '#4f46e5' : '#475569',
         fontWeight: selected ? 500 : 400,
       }}
@@ -473,7 +455,7 @@ function FileNode({
       <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
         {entry.name}
       </span>
-      {hovered && (
+      <span className="slice-row-actions">
         <IconButton
           title="Delete"
           onClick={(e) => { e.stopPropagation(); onDelete() }}
@@ -483,7 +465,7 @@ function FileNode({
             <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
           </svg>
         </IconButton>
-      )}
+      </span>
     </div>
   )
 }
@@ -499,54 +481,13 @@ function IconButton({
   title: string
   danger?: boolean
 }) {
-  const [hovered, setHovered] = useState(false)
   return (
     <span
+      className={`slice-icon-btn${danger ? ' slice-icon-btn--danger' : ''}`}
+      data-tip={title}
       onClick={onClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: 22,
-        height: 22,
-        borderRadius: 5,
-        cursor: 'pointer',
-        color: danger ? (hovered ? '#ef4444' : '#94a3b8') : (hovered ? '#6366f1' : '#94a3b8'),
-        background: hovered ? (danger ? '#fef2f2' : '#eef2ff') : 'transparent',
-        transition: 'all 0.15s ease',
-      }}
     >
       {children}
-      {hovered && <Tooltip label={title} />}
-    </span>
-  )
-}
-
-export function Tooltip({ label }: { label: string }) {
-  return (
-    <span
-      style={{
-        position: 'absolute',
-        bottom: 'calc(100% + 6px)',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        padding: '4px 8px',
-        fontSize: 11,
-        fontWeight: 500,
-        color: '#fff',
-        background: '#1e293b',
-        borderRadius: 5,
-        whiteSpace: 'nowrap',
-        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.18)',
-        pointerEvents: 'none',
-        zIndex: 20,
-        animation: 'fadeIn 0.1s ease',
-      }}
-    >
-      {label}
     </span>
   )
 }

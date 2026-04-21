@@ -1,0 +1,83 @@
+/* Sidebar hover states — CSS-only so mouse movement never triggers React re-renders */
+
+.slice-row {
+  border-radius: 7px;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+.slice-row:hover {
+  background-color: #f1f5f9;
+}
+.slice-row--category {
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.slice-row-actions {
+  display: flex;
+  gap: 1px;
+  flex-shrink: 0;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  pointer-events: none;
+}
+.slice-row:hover .slice-row-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.slice-row--dragover {
+  background-color: #e0e7ff !important;
+  color: #4338ca !important;
+  outline: 2px dashed #6366f1;
+  outline-offset: -2px;
+}
+
+.slice-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  cursor: pointer;
+  color: #94a3b8;
+  background-color: transparent;
+  transition: color 0.12s ease, background-color 0.12s ease;
+}
+.slice-icon-btn--mini {
+  width: 20px;
+  height: 20px;
+}
+.slice-icon-btn:hover {
+  color: #6366f1;
+  background-color: #eef2ff;
+}
+.slice-icon-btn--danger:hover {
+  color: #ef4444;
+  background-color: #fef2f2;
+}
+
+/* CSS-only tooltip */
+.slice-icon-btn::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #fff;
+  background-color: #1e293b;
+  border-radius: 5px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  transition: opacity 0.1s ease 0.15s; /* small delay so it doesn't flash on pass-through */
+}
+.slice-icon-btn:hover::after {
+  opacity: 1;
+}
