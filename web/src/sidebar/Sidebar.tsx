@@ -9,9 +9,11 @@ import type { FileEntry } from '../types'
 interface SidebarProps {
   onSelectFile: (path: string) => void
   selectedFile: string | null
+  rootPath: string
+  title: string
 }
 
-export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
+export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: SidebarProps) {
   const { user, logout } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [searchResults, setSearchResults] = useState<SearchResult[]>([])
@@ -23,14 +25,11 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
   const [editName, setEditName] = useState('')
   const [showTokens, setShowTokens] = useState(false)
 
-  const userRoot = user ? `users/${user.id}` : null
-
   const refreshCategories = useCallback(() => {
-    if (!userRoot) return
-    listFiles(userRoot).then(entries => {
+    listFiles(rootPath).then(entries => {
       setCategories(entries.filter(e => e.is_dir))
     }).catch(() => {})
-  }, [userRoot])
+  }, [rootPath])
 
   useEffect(() => { refreshCategories() }, [refreshCategories])
 
@@ -68,9 +67,9 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
   }
 
   async function handleCreateCategory() {
-    if (!newCategoryName.trim() || !userRoot) return
+    if (!newCategoryName.trim()) return
     try {
-      await createFile(`${userRoot}/${newCategoryName.trim()}/.gitkeep`, '')
+      await createFile(`${rootPath}/${newCategoryName.trim()}/.gitkeep`, '')
       setNewCategoryName('')
       setShowNewCategory(false)
       refreshCategories()
@@ -90,8 +89,8 @@ export function Sidebar({ onSelectFile, selectedFile }: SidebarProps) {
   }
 
   async function handleRenameCategory(oldPath: string, newName: string) {
-    if (!newName.trim() || !userRoot) return
-    const newPath = `${userRoot}/${newName.trim()}`
+    if (!newName.trim()) return
+    const newPath = `${rootPath}/${newName.trim()}`
     if (newPath === oldPath) {
       setEditingCategory(null)
       return
