@@ -1,10 +1,10 @@
-.PHONY: dev build test dev-web build-web dev-all build-cli
+.PHONY: dev build test dev-web build-web dev-all build-cli demo check
 
 dev:
-	cd cmd/server && go run .
+	go run ./cmd/server
 
 build:
-	go build -o bin/slice-server ./cmd/server
+	go build -o bin/ekb-server ./cmd/server
 
 test:
 	go test ./... -v
@@ -16,7 +16,14 @@ build-web:
 	cd web && npm run build
 
 build-cli:
-	go build -o bin/slice-cli ./cmd/slice-cli
+	go build -o bin/ekb ./cmd/slice-cli
 
 dev-all:
 	$(MAKE) dev & $(MAKE) dev-web & wait
+
+demo:
+	./scripts/demo.sh
+
+check:
+	go test ./...
+	cd web && npm test -- --run && npm run build
