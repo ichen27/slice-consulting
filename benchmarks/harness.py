@@ -186,7 +186,7 @@ def run(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--data-dir", default="/Volumes/SamsungSSD1/datasets/enterprise-kb-benchmarks")
+    p.add_argument("--data-dir", default=".benchmark-data")
     p.add_argument("--binary", default="bin/ekb-bench")
     p.add_argument("--datasets", nargs="+", choices=["longmemeval", "locomo", "convomem"], default=["longmemeval", "locomo", "convomem"])
     p.add_argument("--output", required=True)

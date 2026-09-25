@@ -10,3 +10,6 @@ slice.db-wal
 /slice-cli
 
 .demo/
+
+.playwright-cli/
+.benchmark-data/

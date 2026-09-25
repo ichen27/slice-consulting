@@ -1,6 +1,6 @@
 # Reproducible retrieval evaluation
 
-This harness measures whether Slice retrieves labeled evidence sessions in its first five results. It does **not** measure whether an AI answers correctly, and it is not the official end-to-end evaluation for these benchmarks. An 85% answer-accuracy claim cannot be supported by these results.
+This harness measures whether EKB retrieves labeled evidence sessions in its first five results. It does **not** measure whether an AI answers correctly, and it is not the official end-to-end evaluation for these benchmarks. An 85% answer-accuracy claim cannot be supported by these results.
 
 The baseline uses the same Go BM25 index as production search. BM25 is fixed at k1=1.2 and b=0.75, with k=5 frozen before scoring. No learned embeddings, model calls, paid APIs, or outcome-based tuning are used. Python is standard-library-only.
 
@@ -10,7 +10,7 @@ The baseline uses the same Go BM25 index as production search. BM25 is fixed at 
 - **LoCoMo:** all ten histories and 1,986 questions considered. Categories 1 (multi-hop), 2 (temporal), and 4 (single-hop) are eligible. Category 3 is open-domain and category 5 is adversarial/abstention, so both are excluded from this retrieval adaptation. Missing or unresolved exact evidence dialogue IDs are reported separately. Each session is a candidate, built from speaker/text and session date. Image content, annotations, summaries, and observations are not indexed.
 - **ConvoMem subset:** official `user_evidence/1_evidence/batched_049.json`, 462 premixed cases at 50, 70, 100, 150, 200, and 300 conversations. Exactly one question per source case is selected using `int(SHA256("slice-convomem-v1:{case_index}"), 16) % len(evidenceItems)`. This deterministic choice was fixed before results were observed. It covers only user-stated single-evidence facts, not all six evidence categories or the complete 75,336-question benchmark. The same source question can recur at different context sizes. Each conversation is a candidate document.
 
-ConvoMem batches contain multiple questions. Its case-level `containsEvidence` flags are **not** per-question gold labels: every conversation can be marked because each supports a different question. The adapter resolves only the selected question own evidence conversation IDs, with exact message matching as a fallback when IDs are absent.
+ConvoMem batches contain multiple questions. Its case-level `containsEvidence` flags are **not** per-question gold labels: every conversation can be marked because each supports a different question. The adapter resolves only the selected question’s own evidence conversation IDs, with exact message matching as a fallback when IDs are absent.
 
 ## Metrics and leakage controls
 
@@ -22,7 +22,7 @@ A query returning fewer than five results is scored as returned. Cases with more
 
 ## Run
 
-From the repository root on the Mac mini:
+From the repository root:
 
 ```sh
 go build -o bin/ekb-bench ./cmd/ekb-bench
@@ -30,7 +30,7 @@ python3 -m unittest discover -s benchmarks -v
 python3 benchmarks/harness.py --download --output benchmarks/results/NEW_RUN
 ```
 
-Datasets default to `/Volumes/SamsungSSD1/datasets/enterprise-kb-benchmarks`. Override with `--data-dir`. The checked-in `benchmarks/datasets.json` pins exact source revisions and SHA-256 checksums; existing or downloaded files must match before use. Raw datasets remain outside Git. `--max-cases 3` is available for smoke checks, clearly labeled and excluded from macro averages. Results directories must be new to prevent accidental overwrite.
+Datasets default to ignored `.benchmark-data/` in the checkout. Override with `--data-dir` to reuse an existing cache; the measured run used `/Volumes/SamsungSSD1/datasets/enterprise-kb-benchmarks` on the Mac mini. The checked-in `benchmarks/datasets.json` pins exact source revisions and SHA-256 checksums; existing or downloaded files must match before use. Raw datasets remain outside Git. `--max-cases 3` is available for smoke checks, clearly labeled and excluded from macro averages. Results directories must be new to prevent accidental overwrite.
 
 Each result directory contains `run.json` (time, binary hash, code commit, dirty state, dataset manifest), `summary.json` (denominators, exclusions, category/context counts, metrics), and per-dataset `*.predictions.jsonl` for recomputation. Report scope alongside every number. Do not claim improvement without evaluating the previous system with the same corpus and protocol.
 
@@ -42,7 +42,7 @@ Each result directory contains `run.json` (time, binary hash, code commit, dirty
 
 [ConvoMem authors repository](https://github.com/SalesforceAIResearch/ConvoMem) provides a Scala evaluation framework and [official data](https://huggingface.co/datasets/Salesforce/ConvoMem) including premixed cases. Its data is CC-BY-NC-4.0; the code repository license does not replace the dataset license. Full answer evaluation includes evidence-type-specific correctness judgments and multiple context sizes. This harness is an explicitly adapted retrieval-only subset.
 
-No original benchmark score, third-party system score, or arithmetic average of other systems is evidence for Slice performance.
+No original benchmark score, third-party system score, or arithmetic average of other systems is evidence for EKB performance.
 
 ## Measured baseline: 2026-09-25 UTC
 
