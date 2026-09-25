@@ -63,3 +63,46 @@ func mkFile(t *testing.T, root, relPath, content string) {
 	os.MkdirAll(filepath.Dir(full), 0755)
 	os.WriteFile(full, []byte(content), 0644)
 }
+
+func TestSearchRanksMultiwordQuery(t *testing.T) {
+	root := t.TempDir()
+	mkFile(t, root, "shared/release.md", "# Release owner\nMorgan owns the release checklist and rollback procedure.")
+	mkFile(t, root, "shared/lunch.md", "# Lunch\nMorgan likes noodles.")
+	results, err := New(root).Search("Who owns release rollback?", "shared")
+	if err != nil || len(results) == 0 || results[0].Path != "shared/release.md" {
+		t.Fatalf("missing natural-language result: %+v %v", results, err)
+	}
+}
+
+func TestSearchRejectsEscapingScope(t *testing.T) {
+	root := t.TempDir()
+	mkFile(t, root, "shared/note.md", "private")
+	for _, scope := range []string{"../", filepath.Dir(root), "shared/../../"} {
+		if _, err := New(root).Search("private", scope); err == nil {
+			t.Errorf("accepted escaping scope %q", scope)
+		}
+	}
+}
+
+func TestSearchDoesNotFollowSymlinks(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	mkFile(t, outside, "secret.md", "secret")
+	if err := os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(root, "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	got, err := New(root).Search("secret", ".")
+	if err != nil || len(got) != 0 {
+		t.Fatalf("symlink leaked: %+v %v", got, err)
+	}
+}
+
+func TestSearchStableTiesAndUnicode(t *testing.T) {
+	root := t.TempDir()
+	mkFile(t, root, "b.md", "# Café\nCafé planning 東京")
+	mkFile(t, root, "a.md", "# Café\nCafé planning 東京")
+	got, err := New(root).Search("CAFÉ 東京", ".")
+	if err != nil || len(got) != 2 || got[0].Path != "a.md" {
+		t.Fatalf("unstable or Unicode query lost: %+v %v", got, err)
+	}
+}

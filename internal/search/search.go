@@ -1,10 +1,10 @@
 package search
 
 import (
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 )
 
@@ -15,102 +15,74 @@ type Result struct {
 	Score   int    `json:"score"`
 }
 
-type Search struct {
-	root string
-}
+type Search struct{ root string }
 
-func New(root string) *Search {
-	return &Search{root: root}
-}
+func New(root string) *Search { return &Search{root: root} }
 
+// Search reads the current Markdown snapshot so edits are immediately searchable.
+// Symlinks are excluded, including symlinks in the requested scope: a workspace
+// path must never become a route to files outside the configured data directory.
 func (s *Search) Search(query, scope string) ([]Result, error) {
-	if query == "" {
-		return nil, nil
+	if strings.TrimSpace(query) == "" {
+		return []Result{}, nil
 	}
-
-	queryLower := strings.ToLower(query)
-	scopePath := filepath.Join(s.root, scope)
-
-	var results []Result
-
-	err := filepath.WalkDir(scopePath, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
+	clean := filepath.Clean(scope)
+	if filepath.IsAbs(scope) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("invalid search scope")
+	}
+	root, err := filepath.Abs(s.root)
+	if err != nil {
+		return nil, err
+	}
+	current := root
+	if clean != "." {
+		for _, part := range strings.Split(clean, string(filepath.Separator)) {
+			current = filepath.Join(current, part)
+			info, err := os.Lstat(current)
+			if os.IsNotExist(err) {
+				return []Result{}, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			if info.Mode()&os.ModeSymlink != 0 {
+				return nil, fmt.Errorf("symlink search scope is not allowed")
+			}
+		}
+	}
+	documents := []Document{}
+	err = filepath.WalkDir(current, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.Type()&os.ModeSymlink != 0 {
 			return nil
 		}
 		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".") {
+			if strings.HasPrefix(d.Name(), ".") && path != current {
 				return filepath.SkipDir
 			}
 			return nil
 		}
-		if !strings.HasSuffix(d.Name(), ".md") {
+		if !strings.HasSuffix(strings.ToLower(d.Name()), ".md") {
 			return nil
 		}
-
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return nil
+			return err
 		}
-
-		content := string(data)
-		contentLower := strings.ToLower(content)
-		count := strings.Count(contentLower, queryLower)
-
-		if count == 0 {
-			return nil
+		rel, err := filepath.Rel(root, path)
+		if err != nil {
+			return err
 		}
-
-		lines := strings.Split(content, "\n")
-		snippetLine := ""
-		lineNum := 0
-		for i, line := range lines {
-			if strings.Contains(strings.ToLower(line), queryLower) {
-				snippetLine = line
-				lineNum = i + 1
-				break
-			}
-		}
-
-		snippet := snippetLine
-		if len(snippet) > 150 {
-			idx := strings.Index(strings.ToLower(snippet), queryLower)
-			start := idx - 50
-			if start < 0 {
-				start = 0
-			}
-			end := start + 150
-			if end > len(snippet) {
-				end = len(snippet)
-			}
-			snippet = snippet[start:end]
-			if start > 0 {
-				snippet = "..." + snippet
-			}
-			if end < len(snippetLine) {
-				snippet = snippet + "..."
-			}
-		}
-
-		rel, _ := filepath.Rel(s.root, path)
-		results = append(results, Result{
-			Path:    rel,
-			Snippet: snippet,
-			Line:    lineNum,
-			Score:   count,
-		})
+		documents = append(documents, Document{ID: filepath.ToSlash(rel), Text: string(data)})
 		return nil
 	})
+	if os.IsNotExist(err) {
+		return []Result{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
-
-	sort.Slice(results, func(i, j int) bool {
-		return results[i].Score > results[j].Score
-	})
-
-	if len(results) > 50 {
-		results = results[:50]
-	}
-
-	return results, nil
+	return NewIndex(documents).Rank(query, 50), nil
 }
