@@ -92,13 +92,21 @@ func (h *DashboardHandler) CreateSpace(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 		Slug string `json:"slug"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "name required"})
 		return
 	}
 	if req.Slug == "" {
-		req.Slug = slugify(req.Name)
+		req.Slug = strings.Trim(slugify(req.Name), "-")
+		if req.Slug == "" {
+			req.Slug = "space-" + generateID()
+		}
 	}
+	if !validSpaceSlug(req.Slug) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "slug must be 1–64 lowercase letters, numbers or internal hyphens"})
+		return
+	}
+	req.Name = strings.TrimSpace(req.Name)
 	id := req.Slug
 	_, err := h.DB.DB.Exec(
 		`INSERT INTO spaces (id, slug, name, created_by, kind) VALUES (?, ?, ?, ?, 'shared')`,
@@ -250,4 +258,17 @@ func slugify(name string) string {
 		}
 	}
 	return b.String()
+}
+
+// Space IDs become filesystem components and must be validated before any insert.
+func validSpaceSlug(slug string) bool {
+	if len(slug) == 0 || len(slug) > 64 || strings.HasPrefix(slug, "-") || strings.HasSuffix(slug, "-") {
+		return false
+	}
+	for _, r := range slug {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-') {
+			return false
+		}
+	}
+	return true
 }
