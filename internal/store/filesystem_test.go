@@ -160,3 +160,21 @@ func TestInitVault(t *testing.T) {
 		t.Error("_index.md not created")
 	}
 }
+
+func TestSymlinksCannotEscapeWorkspace(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.md"), []byte("secret"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Fatal(err)
+	}
+	f := NewFilesystem(root)
+	if _, _, err := f.ReadFile("link/secret.md"); err == nil {
+		t.Fatal("read through symlink")
+	}
+	if _, err := f.WriteFile("link/new.md", []byte("overwrite"), ""); err == nil {
+		t.Fatal("write through symlink")
+	}
+}

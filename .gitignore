@@ -6,5 +6,7 @@ web/dist/
 slice.db
 slice.db-shm
 slice.db-wal
-server
-slice-cli
+/server
+/slice-cli
+
+.demo/

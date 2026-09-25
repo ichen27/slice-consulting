@@ -6,21 +6,19 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestInitializeHandshake(t *testing.T) {
 	in := makeRequest("initialize", 1, map[string]any{
 		"protocolVersion": "2024-11-05",
-		"capabilities":   map[string]any{},
-		"clientInfo":     map[string]any{"name": "test", "version": "1.0"},
+		"capabilities":    map[string]any{},
+		"clientInfo":      map[string]any{"name": "test", "version": "1.0"},
 	})
 	out := &bytes.Buffer{}
 	srv := NewServer(nil, nil, "test-key")
-	go srv.Serve(bufio.NewReader(strings.NewReader(in)), out)
+	srv.Serve(bufio.NewReader(strings.NewReader(in)), out)
 
 	// Wait for response
-	time.Sleep(100 * time.Millisecond)
 
 	resp := readResponse(t, out)
 	if resp["id"] != float64(1) {
@@ -31,7 +29,7 @@ func TestInitializeHandshake(t *testing.T) {
 		t.Fatalf("unexpected protocol version: %v", result["protocolVersion"])
 	}
 	info := result["serverInfo"].(map[string]any)
-	if info["name"] != "slice-consulting" {
+	if info["name"] != "enterprise-knowledge-base-system" {
 		t.Fatalf("unexpected server name: %v", info["name"])
 	}
 }
@@ -39,14 +37,12 @@ func TestInitializeHandshake(t *testing.T) {
 func TestToolsList(t *testing.T) {
 	in := makeRequest("initialize", 1, map[string]any{
 		"protocolVersion": "2024-11-05",
-		"capabilities":   map[string]any{},
-		"clientInfo":     map[string]any{"name": "test", "version": "1.0"},
+		"capabilities":    map[string]any{},
+		"clientInfo":      map[string]any{"name": "test", "version": "1.0"},
 	}) + makeRequest("tools/list", 2, nil)
 	out := &bytes.Buffer{}
 	srv := NewServer(nil, nil, "test-key")
-	go srv.Serve(bufio.NewReader(strings.NewReader(in)), out)
-
-	time.Sleep(100 * time.Millisecond)
+	srv.Serve(bufio.NewReader(strings.NewReader(in)), out)
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(lines) < 2 {
@@ -105,4 +101,13 @@ func readResponse(t *testing.T, out *bytes.Buffer) map[string]any {
 		t.Fatalf("failed to parse response: %v\nraw: %s", err, firstLine)
 	}
 	return resp
+}
+
+func TestNotificationsDoNotReceiveReplies(t *testing.T) {
+	var out bytes.Buffer
+	srv := NewServer(nil, nil, "key")
+	srv.Serve(bufio.NewReader(strings.NewReader(`{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n")), &out)
+	if out.Len() != 0 {
+		t.Fatalf("notification received reply: %s", out.String())
+	}
 }

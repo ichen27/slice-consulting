@@ -11,12 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
-const usage = `slice-cli — command-line interface for Slice Consulting API
+const usage = `ekb — command-line interface for Enterprise Knowledge Base System
 
 Usage:
-  slice-cli <command> [args]
+  ekb <command> [args]
 
 Commands:
   search <query> [--scope <scope>]   Full-text search over .md files
@@ -27,8 +28,8 @@ Commands:
   upload <path> <local-file>         Upload a binary file
 
 Environment:
-  SLICE_URL      Base URL of the API server (default: http://localhost:8080)
-  SLICE_API_KEY  API key for authentication
+  EKB_URL        Base URL of the API server (default: http://localhost:8080)
+  EKB_API_KEY    API key for authentication
 `
 
 type apiClient struct {
@@ -38,22 +39,28 @@ type apiClient struct {
 }
 
 func newAPIClient() *apiClient {
-	baseURL := os.Getenv("SLICE_URL")
+	baseURL := os.Getenv("EKB_URL")
+	if baseURL == "" {
+		baseURL = os.Getenv("SLICE_URL")
+	}
 	if baseURL == "" {
 		baseURL = "http://localhost:8080"
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
 
-	apiKey := os.Getenv("SLICE_API_KEY")
+	apiKey := os.Getenv("EKB_API_KEY")
 	if apiKey == "" {
-		fmt.Fprintln(os.Stderr, "error: SLICE_API_KEY environment variable is required")
+		apiKey = os.Getenv("SLICE_API_KEY")
+	}
+	if apiKey == "" {
+		fmt.Fprintln(os.Stderr, "error: EKB_API_KEY environment variable is required")
 		os.Exit(1)
 	}
 
 	return &apiClient{
 		baseURL: baseURL,
 		apiKey:  apiKey,
-		http:    &http.Client{},
+		http:    &http.Client{Timeout: 30 * time.Second},
 	}
 }
 

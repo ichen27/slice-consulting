@@ -86,11 +86,6 @@ func (b *Builder) Build(scope string) (*Graph, error) {
 	if g, err := b.loadGraphify(graphifyPath); err == nil {
 		return g, nil
 	}
-	// Also check project root
-	graphifyPath = filepath.Join(b.root, "graphify-out", "graph.json")
-	if g, err := b.loadGraphify(graphifyPath); err == nil {
-		return g, nil
-	}
 
 	// Fall back to our own builder
 	return b.buildFromFiles(scope)

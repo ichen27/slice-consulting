@@ -42,6 +42,22 @@ func (f *Filesystem) resolvePath(relPath string) (string, error) {
 	if !strings.HasPrefix(full, f.root) {
 		return "", ErrInvalidPath
 	}
+	// Refuse links in existing path components, including the final file. Data
+	// directories are operator-owned; the API never creates symbolic links.
+	current := f.root
+	for _, part := range strings.Split(cleaned, string(filepath.Separator)) {
+		current = filepath.Join(current, part)
+		info, err := os.Lstat(current)
+		if os.IsNotExist(err) {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			return "", ErrInvalidPath
+		}
+	}
 	return full, nil
 }
 

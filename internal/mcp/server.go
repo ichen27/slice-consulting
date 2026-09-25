@@ -115,6 +115,10 @@ func (s *Server) Serve(in *bufio.Reader, out io.Writer) {
 			continue
 		}
 
+		// JSON-RPC notifications have no id and must not receive a response.
+		if req.ID == nil {
+			continue
+		}
 		result, rpcErr := s.handleRequest(req)
 		resp := rpcResponse{
 			JSONRPC: "2.0",
@@ -149,7 +153,7 @@ func (s *Server) handleInitialize(params json.RawMessage) (interface{}, *rpcErro
 			"tools": map[string]interface{}{},
 		},
 		"serverInfo": map[string]interface{}{
-			"name":    "slice-consulting",
+			"name":    "enterprise-knowledge-base-system",
 			"version": "1.0.0",
 		},
 	}, nil

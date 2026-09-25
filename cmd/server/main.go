@@ -6,14 +6,13 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
+	"slice-consulting/internal/access"
 	"slice-consulting/internal/api"
 	"slice-consulting/internal/auth"
 	"slice-consulting/internal/dashboard"
@@ -46,9 +45,9 @@ func main() {
 
 	// MCP mode: serve JSON-RPC 2.0 over stdio
 	if len(os.Args) > 1 && os.Args[1] == "mcp" {
-		apiKey := os.Getenv("SLICE_API_KEY")
+		apiKey := envOr("EKB_API_KEY", os.Getenv("SLICE_API_KEY"))
 		if apiKey == "" {
-			log.Fatal("SLICE_API_KEY environment variable required for MCP mode")
+			log.Fatal("EKB_API_KEY environment variable required for MCP mode")
 		}
 		dataDir := envOr("DATA_DIR", "./data")
 		dbPath := envOr("DB_PATH", "./slice.db")
@@ -61,15 +60,19 @@ func main() {
 
 		user, err := database.GetUserByAPIKey(apiKey)
 		if err != nil {
-			log.Fatalf("SLICE_API_KEY not recognized")
+			log.Fatalf("API key not recognized")
 		}
 
 		filesystem := store.NewFilesystem(dataDir)
 		searchSvc := search.New(dataDir)
 		storeAdapter := mcp.NewFilesystemAdapter(filesystem)
 		searchAdapter := mcp.NewSearchAdapter(searchSvc)
-		scopedStore := mcp.NewScopedStore(storeAdapter, user.ID)
-		scopedSearch := mcp.NewScopedSearcher(searchAdapter, user.ID)
+		roots, err := userRoots(database, user.ID)
+		if err != nil {
+			log.Fatal("workspace memberships unavailable")
+		}
+		scopedStore := mcp.NewScopedStore(storeAdapter, user.ID, roots[2:]...)
+		scopedSearch := mcp.NewScopedSearcher(searchAdapter, user.ID, roots[2:]...)
 		mcpSrv := mcp.NewServer(scopedStore, scopedSearch, apiKey)
 		log.Printf("MCP server started for user %s (%s)", user.Email, user.ID)
 		mcpSrv.Serve(bufio.NewReader(os.Stdin), os.Stdout)
@@ -77,9 +80,19 @@ func main() {
 	}
 
 	port := envOr("PORT", "8080")
+	host := envOr("HOST", "127.0.0.1")
+	if os.Getenv("DEV_MODE") == "1" && host != "127.0.0.1" && host != "localhost" && host != "::1" {
+		log.Fatal("DEV_MODE must bind to a loopback host")
+	}
 	dataDir := envOr("DATA_DIR", "./data")
 	dbPath := envOr("DB_PATH", "./slice.db")
-	jwtSecret := envOr("JWT_SECRET", "change-me-in-production-at-least-32!")
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" && os.Getenv("DEV_MODE") == "1" {
+		jwtSecret = "local-demo-only-do-not-use-in-production"
+	}
+	if len(jwtSecret) < 32 {
+		log.Fatal("JWT_SECRET must contain at least 32 characters outside the local demo")
+	}
 
 	database, err := db.Open(dbPath)
 	if err != nil {
@@ -125,7 +138,7 @@ func main() {
 	})
 
 	r := chi.NewRouter()
-	r.Use(middleware.Logger)
+	// Do not log request queries: OAuth redirects and WebSockets carry tokens.
 	r.Use(middleware.Recoverer)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:" + port},
@@ -157,28 +170,47 @@ func main() {
 				return
 			}
 			// Ensure the dev user row exists so FK constraints (e.g. spaces.created_by) hold.
-			_ = database.CreateUser("dev-user", "dev@localhost", "Ivan Chen", "")
+			_ = database.CreateUser("dev-user", "dev@localhost", "Developer", "")
 			// Bootstrap the team spaces the dev user should land in.
 			personalID, _ := database.EnsurePersonalSpace("dev-user")
-			_ = database.UpdateSpaceName(personalID, "Ivan space")
+			_ = database.UpdateSpaceName(personalID, "Developer notes")
 			_ = spaces.EnsureDirs(dataDir, personalID)
 
-			_ = database.EnsureSharedSpace("slice-consulting", "Slice Consulting", "dev-user")
-			_ = spaces.WriteSeedIfEmpty(dataDir, "slice-consulting", spaces.SliceConsultingSeed())
+			_ = database.EnsureSharedSpace("engineering", "Engineering", "dev-user")
+			_ = spaces.EnsureDirs(dataDir, "engineering")
 
 			// Initialize legacy vault directories for backward compat.
 			filesystem.InitVault("users/dev-user")
 			os.MkdirAll(dataDir+"/shared", 0755)
-			http.Redirect(w, r, "http://localhost:5173?access_token="+token+"&refresh_token=dev-refresh", http.StatusTemporaryRedirect)
+			http.Redirect(w, r, "/?access_token="+token+"&refresh_token=dev-refresh", http.StatusTemporaryRedirect)
 		})
 		log.Println("DEV_MODE enabled — /api/auth/dev-login available")
 	}
 
-	r.Get("/ws", relay.HandleWebSocket)
-	r.Get("/ws/*", relay.HandleWebSocket)
+	wsHandler := func(w http.ResponseWriter, r *http.Request) {
+		token := r.URL.Query().Get("token")
+		claims, err := jwtService.ValidateAccessToken(token)
+		if err != nil {
+			http.Error(w, "authorization required", 401)
+			return
+		}
+		roots, err := userRoots(database, claims.UserID)
+		if err != nil || !access.Allowed(roots, r.URL.Query().Get("doc")) {
+			http.Error(w, "workspace forbidden", 403)
+			return
+		}
+		if origin := r.Header.Get("Origin"); origin != "" && origin != "http://"+r.Host && origin != "https://"+r.Host {
+			http.Error(w, "origin forbidden", 403)
+			return
+		}
+		relay.HandleWebSocket(w, r)
+	}
+	r.Get("/ws", wsHandler)
+	r.Get("/ws/*", wsHandler)
 
 	r.Route("/api", func(r chi.Router) {
 		r.Use(authMw.RequireAuth)
+		r.Use(workspaceAccess(database))
 
 		r.Get("/files/*", func(w http.ResponseWriter, r *http.Request) {
 			path := chi.URLParam(r, "*")
@@ -217,18 +249,12 @@ func main() {
 
 		// Build graph on startup in background
 		buildGraph := func(scope string) ([]byte, error) {
-			scriptPath := filepath.Join("scripts", "build_graph.py")
-			cmd := exec.Command("python3", scriptPath, dataDir, scope)
-			return cmd.CombinedOutput()
-		}
-		go func() {
-			out, err := buildGraph("users/dev-user")
+			graph, err := graph.NewBuilder(dataDir).Build(scope)
 			if err != nil {
-				log.Printf("Graph build on startup failed: %v\n%s", err, out)
-			} else {
-				log.Printf("Graph built on startup: %s", out)
+				return nil, err
 			}
-		}()
+			return json.Marshal(graph)
+		}
 
 		graphBuilder := graph.NewBuilder(dataDir)
 		r.Get("/graph", func(w http.ResponseWriter, r *http.Request) {
@@ -260,29 +286,7 @@ func main() {
 		})
 
 		r.Get("/graph/query", func(w http.ResponseWriter, r *http.Request) {
-			q := r.URL.Query().Get("q")
-			if q == "" {
-				http.Error(w, `{"error":"query required"}`, http.StatusBadRequest)
-				return
-			}
-			mode := r.URL.Query().Get("mode")
-			if mode == "" {
-				mode = "bfs"
-			}
-			graphPath := filepath.Join(dataDir, "graphify-out", "graph.json")
-			args := []string{"query", q, "--graph", graphPath}
-			if mode == "dfs" {
-				args = append(args, "--dfs")
-			}
-			cmd := exec.Command("graphify", args...)
-			output, err := cmd.Output()
-			if err != nil {
-				// Fall back to basic search
-				http.Error(w, `{"error":"query failed"}`, http.StatusInternalServerError)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			json.NewEncoder(w).Encode(map[string]string{"result": string(output)})
+			http.Error(w, "Use scoped /api/search; external graph query is not enabled", http.StatusNotImplemented)
 		})
 
 		r.Get("/tokens", tokenHandler.List)
@@ -311,16 +315,20 @@ func main() {
 		r.Get("/search", func(w http.ResponseWriter, r *http.Request) {
 			query := r.URL.Query().Get("q")
 			scope := r.URL.Query().Get("scope")
-			if scope == "" {
-				scope = "."
+			claims := auth.GetClaims(r.Context())
+			roots, err := userRoots(database, claims.UserID)
+			if err != nil {
+				http.Error(w, "workspace access unavailable", 500)
+				return
 			}
-			results, err := searchSvc.Search(query, scope)
+			scoped := mcp.NewScopedSearcher(mcp.NewSearchAdapter(searchSvc), claims.UserID, roots[2:]...)
+			results, err := scoped.Search(query, scope)
 			if err != nil {
 				http.Error(w, `{"error":"search failed"}`, http.StatusInternalServerError)
 				return
 			}
 			if results == nil {
-				results = []search.Result{}
+				results = []mcp.SearchResult{}
 			}
 			w.Header().Set("Content-Type", "application/json")
 			json.NewEncoder(w).Encode(results)
@@ -329,11 +337,11 @@ func main() {
 
 	webDir := envOr("WEB_DIR", "./web/dist")
 	if _, err := os.Stat(webDir); err == nil {
-		r.Handle("/*", http.FileServer(http.Dir(webDir)))
+		r.Handle("/*", spaHandler(webDir))
 	}
 
-	log.Printf("Slice Consulting server starting on :%s", port)
-	log.Fatal(http.ListenAndServe(":"+port, r))
+	log.Printf("Enterprise Knowledge Base System listening on %s:%s", host, port)
+	log.Fatal(http.ListenAndServe(host+":"+port, r))
 }
 
 func envOr(key, fallback string) string {

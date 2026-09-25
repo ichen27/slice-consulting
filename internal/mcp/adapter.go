@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"errors"
+	"slice-consulting/internal/access"
+	"sort"
 	"strings"
 
 	"slice-consulting/internal/search"
@@ -15,21 +17,15 @@ var errForbidden = errors.New("path not allowed for this identity")
 type ScopedStore struct {
 	inner  Store
 	userID string
+	roots  []string
 }
 
-func NewScopedStore(inner Store, userID string) *ScopedStore {
-	return &ScopedStore{inner: inner, userID: userID}
+func NewScopedStore(inner Store, userID string, extraRoots ...string) *ScopedStore {
+	return &ScopedStore{inner: inner, userID: userID, roots: append([]string{"users/" + userID, "shared"}, extraRoots...)}
 }
 
 func (s *ScopedStore) allowed(path string) bool {
-	p := strings.TrimPrefix(strings.TrimPrefix(path, "/"), "./")
-	if p == "" {
-		return false
-	}
-	return p == "users/"+s.userID ||
-		strings.HasPrefix(p, "users/"+s.userID+"/") ||
-		p == "shared" ||
-		strings.HasPrefix(p, "shared/")
+	return access.Allowed(s.roots, path)
 }
 
 func (s *ScopedStore) ReadFile(path string) ([]byte, string, error) {
@@ -78,20 +74,36 @@ func (s *ScopedStore) IsLocked(path string) bool {
 type ScopedSearcher struct {
 	inner  Searcher
 	userID string
+	roots  []string
 }
 
-func NewScopedSearcher(inner Searcher, userID string) *ScopedSearcher {
-	return &ScopedSearcher{inner: inner, userID: userID}
+func NewScopedSearcher(inner Searcher, userID string, extraRoots ...string) *ScopedSearcher {
+	return &ScopedSearcher{inner: inner, userID: userID, roots: append([]string{"users/" + userID, "shared"}, extraRoots...)}
 }
 
 func (s *ScopedSearcher) Search(query, scope string) ([]SearchResult, error) {
-	allowed := "users/" + s.userID
 	if scope == "" || scope == "." || scope == "/" {
-		scope = allowed
+		all := []SearchResult{}
+		for _, root := range s.roots {
+			hits, err := s.inner.Search(query, root)
+			if err != nil {
+				return nil, err
+			}
+			all = append(all, hits...)
+		}
+		sort.Slice(all, func(i, j int) bool {
+			if all[i].Score == all[j].Score {
+				return all[i].Path < all[j].Path
+			}
+			return all[i].Score > all[j].Score
+		})
+		if len(all) > 50 {
+			all = all[:50]
+		}
+		return all, nil
 	}
-	trimmed := strings.TrimPrefix(strings.TrimPrefix(scope, "/"), "./")
-	if trimmed != allowed && !strings.HasPrefix(trimmed, allowed+"/") &&
-		trimmed != "shared" && !strings.HasPrefix(trimmed, "shared/") {
+	scope = strings.TrimSuffix(scope, "/")
+	if !access.Allowed(s.roots, scope) {
 		return nil, errForbidden
 	}
 	return s.inner.Search(query, scope)

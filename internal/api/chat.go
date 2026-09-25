@@ -10,6 +10,7 @@ import (
 
 	"slice-consulting/internal/agent"
 	"slice-consulting/internal/auth"
+	"slice-consulting/internal/db"
 	"slice-consulting/internal/llm"
 	"slice-consulting/internal/mcp"
 	"slice-consulting/internal/search"
@@ -166,8 +167,17 @@ func (h *ChatHandler) sendWithProvider(w http.ResponseWriter, r *http.Request, p
 
 	storeAdapter := mcp.NewFilesystemAdapter(h.fs)
 	searchAdapter := mcp.NewSearchAdapter(h.search)
-	scopedStore := mcp.NewScopedStore(storeAdapter, uid)
-	scopedSearch := mcp.NewScopedSearcher(searchAdapter, uid)
+	extraRoots := []string{}
+	memberships, membershipErr := (&db.Database{DB: h.db}).ListUserSpaces(uid)
+	if membershipErr != nil {
+		http.Error(w, "workspace access unavailable", http.StatusInternalServerError)
+		return
+	}
+	for _, space := range memberships {
+		extraRoots = append(extraRoots, "spaces/"+space.ID)
+	}
+	scopedStore := mcp.NewScopedStore(storeAdapter, uid, extraRoots...)
+	scopedSearch := mcp.NewScopedSearcher(searchAdapter, uid, extraRoots...)
 	toolset := agent.BuildToolset(scopedStore, scopedSearch)
 
 	w.Header().Set("Content-Type", "text/event-stream")
