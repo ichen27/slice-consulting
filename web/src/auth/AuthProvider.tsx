@@ -50,8 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const accessToken = params.get('access_token')
     const refreshTokenParam = params.get('refresh_token')
 
-    if (accessToken && refreshTokenParam) {
-      setTokens(accessToken, refreshTokenParam)
+    if (accessToken) {
+      setTokens(accessToken, refreshTokenParam || '')
       // Clean URL
       window.history.replaceState({}, '', window.location.pathname)
     }
