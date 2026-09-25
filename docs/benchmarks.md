@@ -60,3 +60,13 @@ The narrow supported claim is **85.47% mean all-evidence session recall@5 across
 LongMemEval had 30 abstention exclusions. LoCoMo had 96 open-domain, 446 adversarial/abstention, and 6 unresolved-evidence exclusions. All 462 selected ConvoMem cases were eligible. LongMemEval candidate counts ranged from 38 to 62; LoCoMo from 19 to 32. Three LongMemEval and nine LoCoMo questions required more than five evidence sessions and remained in the denominator. Duplicate LongMemEval distractor IDs were retained as distinct positional candidates; no gold session ID was duplicated.
 
 The repository was dirty with concurrent unrelated application work during the run; `run.json` discloses that state. The evaluation harness and production ranker had already been committed, and the exact evaluated binary SHA-256 is recorded. The persisted prediction files independently recompute both hit counts and macro averages. The dataset files remain outside Git.
+
+### Independent leakage and denominator audit
+
+A separate source reconstruction checked **all 2,370 scored queries** against the pinned raw files. Every indexed document matched only the allowed raw utterance/date fields, every gold session set matched the source evidence mapping, and the reconstructed query sets exactly matched the persisted prediction sets. No gold answer, label, evidence ID, or selected-question text was appended to a candidate document. Candidate selection includes the complete source history; gold information is used only for scoring.
+
+Five samples selected with SHA-256 of `slice-audit-v1:{question_id}` were reranked from separately reconstructed source requests and exactly matched the saved results: LongMemEval `af8d2e46`, `21d02d0d`; LoCoMo `conv-47:41`, `conv-42:184`; ConvoMem `user-1-batch049:187:27`. The audit records neutral gold/ranked IDs, score arrays, request hashes, and full evidence-count histograms in [`independent-audit.json`](../benchmarks/results/2026-09-25-bm25-v1/independent-audit.json).
+
+All multi-evidence session sets remain in the denominator. Multiple labeled dialogue turns within the same session intentionally map to one gold session because the retrieval unit is a session; no distinct gold session is dropped. The 12 duplicated distractor occurrences in eligible LongMemEval rows remain present. The 13th duplicate occurrence is in an excluded abstention row.
+
+The six LoCoMo exclusions are exact unresolved source dialogue IDs, listed in the audit. They include malformed IDs such as a semicolon-joined pair, an extra colon, and a zero-padded turn. The v1 adapter does not silently repair these annotations. This exclusion rule was applied before the full run and is part of the reported scope.

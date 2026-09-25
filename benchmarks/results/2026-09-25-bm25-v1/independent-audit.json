@@ -1,0 +1,209 @@
+{
+  "review": "Independent source-to-prediction gold and input audit; fixed SHA256-selected samples; no scoring changes",
+  "datasets": {
+    "longmemeval": {
+      "all_source_gold_mappings_match": true,
+      "all_source_only_documents_match": true,
+      "queries": 470,
+      "gold_session_count_histogram": {
+        "1": 170,
+        "3": 39,
+        "4": 18,
+        "2": 229,
+        "5": 11,
+        "6": 3
+      },
+      "duplicate_distractors_retained": 12,
+      "unresolved_evidence": []
+    },
+    "locomo": {
+      "all_source_gold_mappings_match": true,
+      "all_source_only_documents_match": true,
+      "queries": 1438,
+      "gold_session_count_histogram": {
+        "1": 1143,
+        "2": 188,
+        "3": 60,
+        "4": 28,
+        "5": 10,
+        "9": 1,
+        "7": 4,
+        "15": 1,
+        "6": 2,
+        "8": 1
+      },
+      "duplicate_distractors_retained": 0,
+      "unresolved_evidence": [
+        {
+          "id": "conv-26:37",
+          "missing_evidence_ids": [
+            "D8:6; D9:17"
+          ]
+        },
+        {
+          "id": "conv-42:58",
+          "missing_evidence_ids": [
+            "D10:19"
+          ]
+        },
+        {
+          "id": "conv-42:88",
+          "missing_evidence_ids": [
+            "D"
+          ]
+        },
+        {
+          "id": "conv-43:18",
+          "missing_evidence_ids": [
+            "D:11:26"
+          ]
+        },
+        {
+          "id": "conv-47:38",
+          "missing_evidence_ids": [
+            "D4:36"
+          ]
+        },
+        {
+          "id": "conv-50:69",
+          "missing_evidence_ids": [
+            "D30:05"
+          ]
+        }
+      ]
+    },
+    "convomem": {
+      "all_source_gold_mappings_match": true,
+      "all_source_only_documents_match": true,
+      "queries": 462,
+      "gold_session_count_histogram": {
+        "1": 462
+      },
+      "duplicate_distractors_retained": 0,
+      "unresolved_evidence": []
+    }
+  },
+  "sample_reranks": [
+    {
+      "dataset": "longmemeval",
+      "id": "af8d2e46",
+      "candidate_count": 50,
+      "gold_ids": [
+        "d00044"
+      ],
+      "ranked_ids": [
+        "d00044",
+        "d00028",
+        "d00034",
+        "d00009",
+        "d00010"
+      ],
+      "ranked_scores": [
+        29368099,
+        11024865,
+        6853769,
+        6728474,
+        6692146
+      ],
+      "exact_match_to_persisted_prediction": true,
+      "input_sha256": "07d1c6da79eee4ecc37f650e62060f9dc0e511d05c059cd460bb1ca54e3b6118"
+    },
+    {
+      "dataset": "longmemeval",
+      "id": "21d02d0d",
+      "candidate_count": 47,
+      "gold_ids": [
+        "d00003",
+        "d00030"
+      ],
+      "ranked_ids": [
+        "d00030",
+        "d00003",
+        "d00011",
+        "d00006",
+        "d00033"
+      ],
+      "ranked_scores": [
+        15351778,
+        15240110,
+        8510464,
+        8143326,
+        7481996
+      ],
+      "exact_match_to_persisted_prediction": true,
+      "input_sha256": "ac649e31166dd4a1f9479c59d227031222c1c8c9eedc458bf1e3b78fb6c6e9fd"
+    },
+    {
+      "dataset": "locomo",
+      "id": "conv-47:41",
+      "candidate_count": 31,
+      "gold_ids": [
+        "d00018"
+      ],
+      "ranked_ids": [
+        "d00022",
+        "d00001",
+        "d00018",
+        "d00028",
+        "d00027"
+      ],
+      "ranked_scores": [
+        5212407,
+        3656211,
+        2578219,
+        2494819,
+        1660460
+      ],
+      "exact_match_to_persisted_prediction": true,
+      "input_sha256": "d3fc138feb0bb40e6804bd5cf1e8cd29b333d29c421edeb7f2220b381e3540a0"
+    },
+    {
+      "dataset": "locomo",
+      "id": "conv-42:184",
+      "candidate_count": 29,
+      "gold_ids": [
+        "d00026"
+      ],
+      "ranked_ids": [
+        "d00026",
+        "d00023",
+        "d00008",
+        "d00011",
+        "d00018"
+      ],
+      "ranked_scores": [
+        12957326,
+        6912504,
+        4546479,
+        3693749,
+        3512110
+      ],
+      "exact_match_to_persisted_prediction": true,
+      "input_sha256": "7a416a18ec478b7c0714e8f7bfaa1cdb6b3feeee75bc4eb41976abac1c050b4e"
+    },
+    {
+      "dataset": "convomem",
+      "id": "user-1-batch049:187:27",
+      "candidate_count": 100,
+      "gold_ids": [
+        "d00027"
+      ],
+      "ranked_ids": [
+        "d00027",
+        "d00026",
+        "d00098",
+        "d00066",
+        "d00091"
+      ],
+      "ranked_scores": [
+        14597017,
+        7981678,
+        7696197,
+        5902969,
+        5888006
+      ],
+      "exact_match_to_persisted_prediction": true,
+      "input_sha256": "968477adfe6151122fd44bde676f943de3e402607bf162352e6344e2d9c631f4"
+    }
+  ]
+}
