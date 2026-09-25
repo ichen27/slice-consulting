@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -140,6 +141,12 @@ func main() {
 	r := chi.NewRouter()
 	// Do not log request queries: OAuth redirects and WebSockets carry tokens.
 	r.Use(middleware.Recoverer)
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			next.ServeHTTP(w, r)
+		})
+	})
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   []string{"http://localhost:5173", "http://localhost:" + port},
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -152,13 +159,17 @@ func main() {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	r.Get("/api/auth/google/login", func(w http.ResponseWriter, r *http.Request) {
-		state := r.URL.Query().Get("state")
-		http.Redirect(w, r, oauthSvc.GoogleLoginURL(state), http.StatusTemporaryRedirect)
-	})
-	r.Get("/api/auth/github/login", func(w http.ResponseWriter, r *http.Request) {
-		state := r.URL.Query().Get("state")
-		http.Redirect(w, r, oauthSvc.GitHubLoginURL(state), http.StatusTemporaryRedirect)
+	googleEnabled := os.Getenv("GOOGLE_CLIENT_ID") != "" && os.Getenv("GOOGLE_CLIENT_SECRET") != ""
+	githubEnabled := os.Getenv("GITHUB_CLIENT_ID") != "" && os.Getenv("GITHUB_CLIENT_SECRET") != ""
+	googleLogin := loginFlow{database: database, jwt: jwtService, dataDir: dataDir, provider: "google", enabled: googleEnabled, secure: strings.HasPrefix(os.Getenv("BASE_URL"), "https://"), loginURL: oauthSvc.GoogleLoginURL, exchange: oauthSvc.GoogleCallback}
+	githubLogin := loginFlow{database: database, jwt: jwtService, dataDir: dataDir, provider: "github", enabled: githubEnabled, secure: strings.HasPrefix(os.Getenv("BASE_URL"), "https://"), loginURL: oauthSvc.GitHubLoginURL, exchange: oauthSvc.GitHubCallback}
+	r.Get("/api/auth/google/login", googleLogin.start)
+	r.Get("/api/auth/google/callback", googleLogin.callback)
+	r.Get("/api/auth/github/login", githubLogin.start)
+	r.Get("/api/auth/github/callback", githubLogin.callback)
+	r.Get("/api/auth/providers", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]bool{"google": googleEnabled, "github": githubEnabled, "development": os.Getenv("DEV_MODE") == "1"})
 	})
 
 	// Dev bypass: issue a JWT for a fake dev user
@@ -182,7 +193,7 @@ func main() {
 			// Initialize legacy vault directories for backward compat.
 			filesystem.InitVault("users/dev-user")
 			os.MkdirAll(dataDir+"/shared", 0755)
-			http.Redirect(w, r, "/?access_token="+token+"&refresh_token=dev-refresh", http.StatusTemporaryRedirect)
+			http.Redirect(w, r, "/?access_token="+token, http.StatusTemporaryRedirect)
 		})
 		log.Println("DEV_MODE enabled — /api/auth/dev-login available")
 	}
