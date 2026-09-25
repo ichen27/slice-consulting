@@ -29,9 +29,10 @@ import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import CodeBlock from '@tiptap/extension-code-block'
 
-export function createExtensions() {
+export function createExtensions(collaborative = false) {
   return [
-    StarterKit.configure({ codeBlock: false }),
+    // Yjs supplies undo history for collaborative sessions.
+    StarterKit.configure({ codeBlock: false, ...(collaborative ? { history: false } : {}) }),
     CodeBlock.configure({ HTMLAttributes: { class: 'code-block' } }),
     LinkWithWikilink.configure({ openOnClick: false, protocols: ['wiki'] }),
     Image,

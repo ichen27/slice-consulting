@@ -5,7 +5,7 @@
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 .slice-row:hover {
-  background-color: #FAF3E4;
+  background-color: #EDF6F2;
 }
 .slice-row--category {
   border-radius: 8px;
@@ -26,9 +26,9 @@
 }
 
 .slice-row--dragover {
-  background-color: #FEF0D7 !important;
-  color: #B05A0F !important;
-  outline: 2px dashed #F29A2E;
+  background-color: #E7F4EE !important;
+  color: #10564F !important;
+  outline: 2px dashed #177B70;
   outline-offset: -2px;
 }
 
@@ -50,8 +50,8 @@
   height: 20px;
 }
 .slice-icon-btn:hover {
-  color: #E07A1F;
-  background-color: #FEF0D7;
+  color: #12655D;
+  background-color: #E7F4EE;
 }
 .slice-icon-btn--danger:hover {
   color: #ef4444;

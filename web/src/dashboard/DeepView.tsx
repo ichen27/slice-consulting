@@ -60,13 +60,13 @@ export function DeepView() {
       <Sidebar onSelectFile={handleSelectFile} selectedFile={currentFile} rootPath={rootPath} title={title} />
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 28px 0' }}>
-          <Link to="/" style={{ fontSize: 13, color: '#F29A2E', textDecoration: 'none' }}>← Dashboard</Link>
+          <Link to="/" style={{ fontSize: 13, color: '#177B70', textDecoration: 'none' }}>← Dashboard</Link>
           <button
             onClick={() => setShowGraph(g => !g)}
             style={{
               padding: '7px 16px', fontSize: 13, fontWeight: 500,
               border: showGraph ? 'none' : '1px solid #e2e8f0', borderRadius: 9,
-              background: showGraph ? 'linear-gradient(135deg, #F29A2E 0%, #E07A1F 100%)' : '#fff',
+              background: showGraph ? 'linear-gradient(135deg, #177B70 0%, #12655D 100%)' : '#fff',
               color: showGraph ? '#fff' : '#475569', cursor: 'pointer',
             }}
           >
@@ -80,7 +80,7 @@ export function DeepView() {
             <Editor key={currentFile} filePath={currentFile} initialContent={fileContent} etag={fileEtag} userName={user.name} onSave={handleSave} />
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94a3b8', fontSize: 14 }}>
-              Select a file to start editing
+              Open a note from the sidebar, or search this workspace to find a source.
             </div>
           )}
         </div>

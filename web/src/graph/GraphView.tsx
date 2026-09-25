@@ -47,21 +47,21 @@ interface GraphViewProps {
 }
 
 const PALETTE = [
-  '#F29A2E', '#E07A1F', '#a855f7', '#ec4899',
+  '#177B70', '#12655D', '#a855f7', '#ec4899',
   '#f43f5e', '#ef4444', '#f97316', '#f59e0b',
   '#eab308', '#84cc16', '#22c55e', '#10b981',
   '#14b8a6', '#06b6d4', '#0ea5e9', '#3b82f6',
-  '#2563eb', '#B05A0F', '#c026d3', '#d946ef',
+  '#2563eb', '#10564F', '#c026d3', '#d946ef',
   '#e11d48', '#fb923c', '#34d399', '#38bdf8',
 ]
 
 const RELATION_STYLES: Record<string, { color: string; dash: number[]; width: number }> = {
-  references: { color: '#F29A2E', dash: [], width: 1.5 },
+  references: { color: '#177B70', dash: [], width: 1.5 },
   conceptually_related_to: { color: '#f59e0b', dash: [4, 3], width: 1 },
   shares_data_with: { color: '#94a3b8', dash: [2, 2], width: 0.6 },
   calls: { color: '#ef4444', dash: [], width: 1.5 },
   implements: { color: '#22c55e', dash: [], width: 1.5 },
-  cites: { color: '#E07A1F', dash: [6, 3], width: 1.2 },
+  cites: { color: '#12655D', dash: [6, 3], width: 1.2 },
   semantically_similar_to: { color: '#f97316', dash: [4, 3], width: 1 },
 }
 
@@ -216,7 +216,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
     const isConnected = hoveredId ? adjacency.get(hoveredId)?.has(node.id) : false
     const dim = hoveredId && !isHovered && !isConnected
 
-    const r = isHovered ? baseR + 3 : baseR
+    const r = Math.min(isHovered ? baseR + 3 : baseR, 12 / globalScale)
     const fill = getNodeColor(node)
     const alpha = dim ? 0.08 : 0.85
 
@@ -242,12 +242,13 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
       else if (k > 0.8) text = node.label.length > 14 ? node.label.slice(0, 12) + '...' : node.label
       else text = node.label.length > 8 ? node.label.slice(0, 6) + '...' : node.label
 
-      const fontSize = Math.max(6, Math.min(13, 10 / Math.sqrt(k)))
+      // Canvas coordinates scale with zoom; keep labels legible in screen pixels.
+      const fontSize = 12 / k
       ctx.font = `${isHovered ? 700 : 500} ${fontSize}px Inter, sans-serif`
       ctx.fillStyle = hexToRgba('#475569', labelOpacity)
       ctx.textBaseline = 'middle'
       ctx.textAlign = 'left'
-      ctx.fillText(text, x + r + 4, y)
+      ctx.fillText(text, x + r + 5 / k, y)
     }
   }, [getNodeColor, hoveredId, adjacency])
 
@@ -317,7 +318,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
 
   const handleEngineStop = useCallback(() => {
     const fg = fgRef.current
-    if (!fg) return
+    if (!fg || didFitRef.current) return
     didFitRef.current = true
     fg.zoomToFit(400, 60)
   }, [])
@@ -391,7 +392,7 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
                 fontSize: 11,
                 fontWeight: 500,
                 cursor: 'pointer',
-                background: colorBy === mode ? '#F29A2E' : 'transparent',
+                background: colorBy === mode ? '#177B70' : 'transparent',
                 color: colorBy === mode ? '#fff' : '#64748b',
                 transition: 'all 0.15s',
               }}
@@ -406,14 +407,14 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
         <div style={{
           position: 'absolute', top: 14, right: 14, zIndex: 11,
           background: 'rgba(255,255,255,0.95)', backdropFilter: 'blur(12px)',
-          borderRadius: 12, padding: '12px 16px', border: '1px solid #FEF0D7',
-          boxShadow: '0 2px 12px rgba(242,154,46,0.1)',
+          borderRadius: 12, padding: '12px 16px', border: '1px solid #E7F4EE',
+          boxShadow: '0 2px 12px rgba(23,123,112,0.1)',
           maxWidth: 320, minWidth: 180,
         }}>
           <div style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 4 }}>
             {hoveredNode.label}
           </div>
-          <div style={{ fontSize: 11, color: '#F29A2E', fontWeight: 500, marginBottom: 6 }}>
+          <div style={{ fontSize: 11, color: '#177B70', fontWeight: 500, marginBottom: 6 }}>
             {hoveredNode.community}
           </div>
           {hoveredNode.edges.length > 0 && (

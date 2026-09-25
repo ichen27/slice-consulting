@@ -103,7 +103,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
 
   const editor = useEditor({
     extensions: [
-      ...createExtensions(),
+      ...createExtensions(Boolean(session)),
       ...(session ? [
         Collaboration.configure({ document: session.ydoc }),
         CollaborationCursor.configure({
@@ -261,7 +261,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0, fontSize: 11, color: '#94a3b8' }}>
           {saving ? (
             <>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#F29A2E" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#177B70" strokeWidth="2.5" strokeLinecap="round" style={{ animation: 'spin 1s linear infinite' }}>
                 <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
               </svg>
               Saving…
@@ -281,7 +281,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
       <div ref={editorWrapRef} style={{ position: 'relative' }}>
         <style>{`
           a.wikilink {
-            color: #B05A0F;
+            color: #10564F;
             text-decoration: none;
             background: rgba(176,90,15, 0.08);
             padding: 1px 4px;
@@ -292,7 +292,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
           }
           a.wikilink:hover {
             background: rgba(176,90,15, 0.16);
-            color: #B05A0F;
+            color: #10564F;
           }
           .wikilink-popup {
             position: absolute;
@@ -311,7 +311,7 @@ export function Editor({ filePath, initialContent, etag, userName, onSave }: Edi
             animation: fadeIn 0.12s ease;
           }
           .wikilink-popup a {
-            color: #F9C97A;
+            color: #8FCBBD;
             text-decoration: none;
             font-weight: 500;
             cursor: pointer;

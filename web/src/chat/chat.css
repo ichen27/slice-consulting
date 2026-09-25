@@ -82,7 +82,7 @@
   max-width: 100%;
 }
 .msg--user .msg__bubble {
-  background: #F29A2E;
+  background: #177B70;
   color: #fff;
   align-self: flex-end;
   border-radius: 12px 12px 2px 12px;
@@ -163,10 +163,10 @@
   outline: none;
 }
 .chat-view__textarea:focus {
-  border-color: #F29A2E;
+  border-color: #177B70;
 }
 .chat-view__send {
-  background: #F29A2E;
+  background: #177B70;
   color: #fff;
   border: none;
   border-radius: 6px;

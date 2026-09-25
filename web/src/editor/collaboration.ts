@@ -1,4 +1,5 @@
 import * as Y from 'yjs'
+import { getAccessToken } from '../api/client'
 import { WebsocketProvider } from 'y-websocket'
 
 export interface CollabSession {
@@ -15,7 +16,7 @@ export function createCollabSession(
   const ydoc = new Y.Doc()
   const wsUrl = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`
   const provider = new WebsocketProvider(wsUrl, docPath, ydoc, {
-    params: { doc: docPath, client: clientId },
+    params: { doc: docPath, client: clientId, token: getAccessToken() || '' },
   })
   provider.awareness.setLocalStateField('user', user)
 

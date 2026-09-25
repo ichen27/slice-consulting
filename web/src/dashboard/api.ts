@@ -64,7 +64,9 @@ export async function createSpace(name: string, slug?: string): Promise<Space> {
     body: JSON.stringify({ name, slug }),
   })
   if (!res.ok) throw new Error(`createSpace: ${res.status}`)
-  return res.json()
+  // Creation returns lowercase JSON keys; listing uses the database model keys.
+  const created = await res.json()
+  return { ID: created.id, Slug: created.slug, Name: created.name, Kind: created.kind, Role: 'owner', CreatedAt: '', CreatedBy: '' }
 }
 
 export async function getSpace(id: string): Promise<SpaceDetail> {

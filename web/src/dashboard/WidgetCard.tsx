@@ -34,7 +34,7 @@ export function WidgetCard({
           <span style={{ fontSize: 12, color: '#94a3b8' }}>{count}</span>
           {stale && <span style={{ fontSize: 11, padding: '2px 6px', background: '#fef3c7', color: '#92400e', borderRadius: 4 }}>stale</span>}
         </div>
-        <Link to={`/w/${spaceId}/${kind}`} style={{ fontSize: 12, color: '#F29A2E', textDecoration: 'none' }}>View all →</Link>
+        <Link to={`/w/${spaceId}/${kind}`} style={{ fontSize: 12, color: '#177B70', textDecoration: 'none' }}>View all →</Link>
       </div>
       <div style={{ flex: 1 }}>{children}</div>
     </div>

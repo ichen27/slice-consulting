@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { FileTree } from './FileTree'
 import { TokensPanel } from '../settings/TokensPanel'
-import { SliceMark, SliceWordmark } from '../brand/SliceLogo'
+import { EKBMark, EKBWordmark } from '../brand/EKBLogo'
 import './sidebar.css'
 import { searchFiles, listFiles, createFile, deleteFile, renameFile, type SearchResult } from '../api/client'
 import type { FileEntry } from '../types'
@@ -58,7 +58,7 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
     }
     setSearching(true)
     try {
-      const results = await searchFiles(query)
+      const results = await searchFiles(query, rootPath)
       setSearchResults(results)
     } catch {
       setSearchResults([])
@@ -110,34 +110,34 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
   return (
     <aside style={{
       width: 280,
-      borderRight: '1px solid #ECE7DB',
+      borderRight: '1px solid #E1E8E9',
       display: 'flex',
       flexDirection: 'column',
       height: '100vh',
-      background: '#F6F4EF',
+      background: '#F6F8F8',
     }}>
       {/* Logo */}
       <div style={{
         padding: '18px 18px 14px',
-        borderBottom: '1px solid #ECE7DB',
+        borderBottom: '1px solid #E1E8E9',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <SliceMark size={32} />
-          <SliceWordmark compact />
+          <EKBMark size={32} />
+          <EKBWordmark compact />
         </div>
       </div>
 
       {/* Search */}
-      <div style={{ padding: '12px 14px', borderBottom: '1px solid #ECE7DB' }}>
+      <div style={{ padding: '12px 14px', borderBottom: '1px solid #E1E8E9' }}>
         <div style={{
           position: 'relative',
           borderRadius: 10,
-          border: `1px solid ${searchFocused ? '#F9C97A' : '#ECE7DB'}`,
+          border: `1px solid ${searchFocused ? '#8FCBBD' : '#E1E8E9'}`,
           background: '#fff',
           transition: 'all 0.2s ease',
-          boxShadow: searchFocused ? '0 0 0 3px rgba(242, 154, 46, 0.15)' : 'none',
+          boxShadow: searchFocused ? '0 0 0 3px rgba(23, 123, 112, 0.15)' : 'none',
         }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={searchFocused ? '#E07A1F' : '#94a3b8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 10, top: 9, transition: 'stroke 0.2s' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={searchFocused ? '#12655D' : '#94a3b8'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ position: 'absolute', left: 10, top: 9, transition: 'stroke 0.2s' }}>
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
           <input
@@ -186,7 +186,7 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
                   marginBottom: 2,
                   transition: 'all 0.15s ease',
                 }}
-                onMouseEnter={e => { e.currentTarget.style.background = '#FAF3E4' }}
+                onMouseEnter={e => { e.currentTarget.style.background = '#EDF6F2' }}
                 onMouseLeave={e => { e.currentTarget.style.background = 'transparent' }}
               >
                 <div style={{ fontSize: 13, fontWeight: 500, color: '#0B0B0B', marginBottom: 3 }}>
@@ -238,7 +238,7 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
       {/* Footer */}
       <div style={{
         padding: '14px 18px',
-        borderTop: '1px solid #ECE7DB',
+        borderTop: '1px solid #E1E8E9',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -248,13 +248,13 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
             width: 24,
             height: 24,
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #FEF0D7 0%, #F9C97A 100%)',
+            background: 'linear-gradient(135deg, #E7F4EE 0%, #8FCBBD 100%)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             fontSize: 11,
             fontWeight: 600,
-            color: '#B05A0F',
+            color: '#10564F',
           }}>
             {user?.email?.charAt(0).toUpperCase() || 'U'}
           </div>
@@ -271,7 +271,7 @@ export function Sidebar({ onSelectFile, selectedFile, rootPath, title }: Sidebar
               cursor: 'pointer', padding: '4px 6px', borderRadius: 6,
               display: 'flex', alignItems: 'center',
             }}
-            onMouseEnter={e => { e.currentTarget.style.color = '#E07A1F'; e.currentTarget.style.background = '#FEF0D7' }}
+            onMouseEnter={e => { e.currentTarget.style.color = '#12655D'; e.currentTarget.style.background = '#E7F4EE' }}
             onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'none' }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -337,7 +337,7 @@ function CategoryHeader({ title, onAdd }: { title: string; onAdd: () => void }) 
             color: '#94a3b8',
             transition: 'all 0.15s ease',
           }}
-          onMouseEnter={e => { e.currentTarget.style.color = '#E07A1F'; e.currentTarget.style.background = '#FEF0D7' }}
+          onMouseEnter={e => { e.currentTarget.style.color = '#12655D'; e.currentTarget.style.background = '#E7F4EE' }}
           onMouseLeave={e => { e.currentTarget.style.color = '#94a3b8'; e.currentTarget.style.background = 'transparent' }}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -401,11 +401,11 @@ function CategoryItem({
             fontSize: 13,
             fontWeight: 500,
             padding: '5px 10px',
-            border: '1px solid #F9C97A',
+            border: '1px solid #8FCBBD',
             borderRadius: 8,
             outline: 'none',
             background: '#fff',
-            boxShadow: '0 0 0 3px rgba(242,154,46,0.15)',
+            boxShadow: '0 0 0 3px rgba(23,123,112,0.15)',
             color: '#0B0B0B',
           }}
         />
@@ -508,11 +508,11 @@ function NewCategoryInput({
           width: '100%',
           fontSize: 13,
           padding: '6px 10px',
-          border: '1px solid #F9C97A',
+          border: '1px solid #8FCBBD',
           borderRadius: 8,
           outline: 'none',
           background: '#fff',
-          boxShadow: '0 0 0 3px rgba(242,154,46,0.15)',
+          boxShadow: '0 0 0 3px rgba(23,123,112,0.15)',
           color: '#0B0B0B',
         }}
       />

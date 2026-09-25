@@ -116,7 +116,7 @@ export function TokensPanel({ onClose }: { onClose: () => void }) {
               disabled={creating}
               style={{
                 padding: '8px 16px', fontSize: 13, fontWeight: 500,
-                background: 'linear-gradient(135deg, #F29A2E 0%, #E07A1F 100%)',
+                background: 'linear-gradient(135deg, #177B70 0%, #12655D 100%)',
                 color: '#fff', border: 'none', borderRadius: 7,
                 cursor: creating ? 'wait' : 'pointer',
                 opacity: creating ? 0.6 : 1,
