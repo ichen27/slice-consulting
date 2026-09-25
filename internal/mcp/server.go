@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"bufio"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -391,7 +392,11 @@ func (s *Server) handleToolsCall(params json.RawMessage) (interface{}, *rpcError
 		if path == "" {
 			return nil, &rpcError{Code: -32602, Message: "path required"}
 		}
-		_, err := s.store.WriteFile(path, []byte(content), "")
+		decoded, decodeErr := base64.StdEncoding.DecodeString(content)
+		if decodeErr != nil {
+			return nil, &rpcError{Code: -32602, Message: "content must be valid base64"}
+		}
+		_, err := s.store.WriteFile(path, decoded, "")
 		if err != nil {
 			return nil, &rpcError{Code: -32603, Message: err.Error()}
 		}

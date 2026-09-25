@@ -114,6 +114,22 @@ func (f *Filesystem) WriteFile(relPath string, data []byte, ifMatch string) (str
 	return computeETag(data), nil
 }
 
+// CreateFile creates only absent files; O_EXCL closes the check-then-write race.
+func (f *Filesystem) CreateFile(relPath string) error {
+	full, err := f.resolvePath(relPath)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(full), 0755); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(full, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0644)
+	if err != nil {
+		return err
+	}
+	return file.Close()
+}
+
 func (f *Filesystem) DeleteFile(relPath string) error {
 	full, err := f.resolvePath(relPath)
 	if err != nil {

@@ -128,8 +128,7 @@ func (a *FilesystemAdapter) WriteFile(path string, data []byte, ifMatch string) 
 }
 
 func (a *FilesystemAdapter) CreateFile(path string) error {
-	_, err := a.fs.WriteFile(path, []byte{}, "")
-	return err
+	return a.fs.CreateFile(path)
 }
 
 func (a *FilesystemAdapter) DeleteFile(path string) error {
