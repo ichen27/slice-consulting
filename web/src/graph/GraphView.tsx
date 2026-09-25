@@ -320,7 +320,9 @@ export function GraphView({ scope, onSelectFile }: GraphViewProps) {
     const fg = fgRef.current
     if (!fg || didFitRef.current) return
     didFitRef.current = true
-    fg.zoomToFit(400, 60)
+    // Small corpora should not fill the viewport with oversized geometry.
+    fg.zoomToFit(0, 90)
+    fg.zoom(Math.min(fg.zoom(), 2.5), 400)
   }, [])
 
   const handleZoom = useCallback((t: { k: number }) => {
