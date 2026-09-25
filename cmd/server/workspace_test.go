@@ -24,6 +24,7 @@ func TestWorkspaceAccessBlocksOtherUsersAndRename(t *testing.T) {
 		status             int
 	}{
 		{"GET", "/api/files/users/alice/note.md", "", 204},
+		{"GET", "/api/files/.", "", 200},
 		{"GET", "/api/files/users/bob/secret.md", "", 403},
 		{"GET", "/api/files/shared/../users/bob/secret.md", "", 403},
 		{"PATCH", "/api/files/shared/note.md", `{"new_path":"users/bob/note.md"}`, 403},

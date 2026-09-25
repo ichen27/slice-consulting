@@ -44,7 +44,7 @@ func workspaceAccess(database *db.Database) func(http.Handler) http.Handler {
 			path := r.URL.Path
 			if strings.HasPrefix(path, "/api/files/") {
 				file := strings.TrimSuffix(strings.TrimPrefix(path, "/api/files/"), "/")
-				if file == "" && r.Method == "GET" {
+				if (file == "" || file == ".") && r.Method == "GET" {
 					entries := []store.FileEntry{}
 					for _, root := range roots {
 						entries = append(entries, store.FileEntry{Path: root, Name: filepath.Base(root), IsDir: true})

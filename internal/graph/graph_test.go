@@ -108,3 +108,29 @@ func TestBuildGraphIgnoresExternalLinks(t *testing.T) {
 		t.Errorf("expected 1 explicit reference edge (test->other only, not external), got %d", referenceEdges)
 	}
 }
+
+func TestGraphDoesNotReadSymlinkedDocuments(t *testing.T) {
+	root := t.TempDir()
+	outside := t.TempDir()
+	os.WriteFile(filepath.Join(outside, "secret.md"), []byte("# Secret plan"), 0600)
+	os.MkdirAll(filepath.Join(root, "shared"), 0755)
+	os.Symlink(filepath.Join(outside, "secret.md"), filepath.Join(root, "shared", "link.md"))
+	graph, err := NewBuilder(root).Build("shared")
+	if err != nil || len(graph.Nodes) != 0 {
+		t.Fatalf("symlink content leaked: %+v %v", graph, err)
+	}
+	os.Symlink(outside, filepath.Join(root, "shared", "external"))
+	if _, err := NewBuilder(root).Build("shared/external"); err == nil {
+		t.Fatal("symlinked scope accepted")
+	}
+}
+func TestGraphIgnoresRootWideCacheForScopedRequest(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "shared"), 0755)
+	os.MkdirAll(filepath.Join(root, "graphify-out"), 0755)
+	os.WriteFile(filepath.Join(root, "graphify-out", "graph.json"), []byte(`{"nodes":[{"id":"private","label":"Secret plan"}]}`), 0600)
+	graph, err := NewBuilder(root).Build("shared")
+	if err != nil || len(graph.Nodes) != 0 {
+		t.Fatalf("unscoped cache leaked: %+v %v", graph, err)
+	}
+}

@@ -3,6 +3,7 @@ package graph
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"math"
 	"os"
@@ -45,11 +46,11 @@ type Graph struct {
 
 // GraphifyGraph is the schema used by graphify's graph.json
 type GraphifyGraph struct {
-	Nodes       []GraphifyNode        `json:"nodes"`
-	Edges       []GraphifyEdge        `json:"edges"`
-	Hyperedges  []interface{}         `json:"hyperedges"`
-	Communities map[string][]string   `json:"communities"`
-	Cohesion    map[string]float64    `json:"cohesion"`
+	Nodes       []GraphifyNode      `json:"nodes"`
+	Edges       []GraphifyEdge      `json:"edges"`
+	Hyperedges  []interface{}       `json:"hyperedges"`
+	Communities map[string][]string `json:"communities"`
+	Cohesion    map[string]float64  `json:"cohesion"`
 }
 
 type GraphifyNode struct {
@@ -81,6 +82,27 @@ func NewBuilder(root string) *Builder {
 }
 
 func (b *Builder) Build(scope string) (*Graph, error) {
+	clean := filepath.Clean(scope)
+	if filepath.IsAbs(scope) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("invalid graph scope")
+	}
+	current := b.root
+	if clean != "." {
+		for _, part := range strings.Split(clean, string(filepath.Separator)) {
+			current = filepath.Join(current, part)
+			info, err := os.Lstat(current)
+			if os.IsNotExist(err) {
+				break
+			}
+			if err != nil {
+				return nil, err
+			}
+			if info.Mode()&os.ModeSymlink != 0 {
+				return nil, fmt.Errorf("symlink graph scope is not allowed")
+			}
+		}
+	}
+
 	// Check for graphify output first
 	graphifyPath := filepath.Join(b.root, scope, "graphify-out", "graph.json")
 	if g, err := b.loadGraphify(graphifyPath); err == nil {
@@ -92,6 +114,13 @@ func (b *Builder) Build(scope string) (*Graph, error) {
 }
 
 func (b *Builder) loadGraphify(path string) (*Graph, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if info.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("symlink graph cache is not allowed")
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -177,6 +206,9 @@ func (b *Builder) buildFromFiles(scope string) (*Graph, error) {
 
 	err := filepath.WalkDir(scopePath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
+			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 {
 			return nil
 		}
 		if d.IsDir() && strings.HasPrefix(d.Name(), ".") {
