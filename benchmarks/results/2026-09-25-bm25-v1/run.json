@@ -1,0 +1,36 @@
+{
+  "kind": "adapted_session_retrieval",
+  "official_qa": false,
+  "k": 5,
+  "smoke": false,
+  "ranker_sha256": "d955123b80f39fe05546235e7dc921a008bd0f07d4495715df472e2d2f8ab2f1",
+  "started_utc": "2026-09-25T01:50:41.800419+00:00",
+  "dataset_manifest": {
+    "longmemeval": {
+      "filename": "longmemeval_s_cleaned.json",
+      "url": "https://huggingface.co/datasets/xiaowu0162/longmemeval-cleaned/resolve/98d7416c24c778c2fee6e6f3006e7a073259d48f/longmemeval_s_cleaned.json",
+      "license": "MIT",
+      "scope": "All LongMemEval-S cleaned questions with resolvable evidence, excluding 30 abstentions; session retrieval",
+      "sha256": "d6f21ea9d60a0d56f34a05b609c79c88a451d2ae03597821ea3d5a9678c3a442",
+      "bytes": 277383467
+    },
+    "locomo": {
+      "filename": "locomo10.json",
+      "url": "https://raw.githubusercontent.com/snap-research/locomo/3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376/data/locomo10.json",
+      "license": "CC-BY-NC-4.0",
+      "scope": "All ten histories; categories 1, 2, 4 with resolvable evidence; text-only session retrieval; excludes open-domain and adversarial questions",
+      "sha256": "79fa87e90f04081343b8c8debecb80a9a6842b76a7aa537dc9fdf651ea698ff4",
+      "bytes": 2805274
+    },
+    "convomem": {
+      "filename": "convomem-user-1-batched_049.json",
+      "url": "https://huggingface.co/datasets/Salesforce/ConvoMem/resolve/e3e9b39115b02346824c70d349350de738f8be41/core_benchmark/pre_mixed_testcases/user_evidence/1_evidence/batched_049.json",
+      "license": "CC-BY-NC-4.0",
+      "scope": "Subset: user_evidence/1_evidence batch049 only, contexts 50-300; one SHA256-selected evidenceItem per source case using slice-convomem-v1:{case_index} modulo item count; not full ConvoMem",
+      "sha256": "4de4f4b456ff768ceea4759139ca6ac9858760772f68757f197919ff2f5f923a",
+      "bytes": 852779373
+    }
+  },
+  "git_commit": "276384549480b0b354f06c5ba39e85c25d4a8a38",
+  "git_dirty": true
+}

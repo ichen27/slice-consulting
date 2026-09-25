@@ -43,3 +43,20 @@ Each result directory contains `run.json` (time, binary hash, code commit, dirty
 [ConvoMem authors repository](https://github.com/SalesforceAIResearch/ConvoMem) provides a Scala evaluation framework and [official data](https://huggingface.co/datasets/Salesforce/ConvoMem) including premixed cases. Its data is CC-BY-NC-4.0; the code repository license does not replace the dataset license. Full answer evaluation includes evidence-type-specific correctness judgments and multiple context sizes. This harness is an explicitly adapted retrieval-only subset.
 
 No original benchmark score, third-party system score, or arithmetic average of other systems is evidence for Slice performance.
+
+## Measured baseline: 2026-09-25 UTC
+
+The first complete run used frozen protocol commit `2763845` and the production BM25 ranker. All selected eligible cases completed. Results are in [`benchmarks/results/2026-09-25-bm25-v1`](../benchmarks/results/2026-09-25-bm25-v1/summary.json).
+
+| Dataset scope | Queries | Any evidence @5 | All evidence @5 |
+| --- | ---: | ---: | ---: |
+| LongMemEval-S eligible retrieval questions | 470 | 456 / 470 = 97.02% | 390 / 470 = 82.98% |
+| LoCoMo eligible categories with resolvable evidence | 1,438 | 1,296 / 1,438 = 90.13% | 1,137 / 1,438 = 79.07% |
+| ConvoMem user-facts subset, 50–300 conversations | 462 | 436 / 462 = 94.37% | 436 / 462 = 94.37% |
+| Descriptive unweighted macro average | 3 dataset scopes | 93.84% | 85.47% |
+
+The narrow supported claim is **85.47% mean all-evidence session recall@5 across these three specified dataset scopes**, including a ConvoMem subset. It is not 85% answer accuracy. No answers were generated or judged, no prior-system comparison was run, and no improvement claim follows from this baseline.
+
+LongMemEval had 30 abstention exclusions. LoCoMo had 96 open-domain, 446 adversarial/abstention, and 6 unresolved-evidence exclusions. All 462 selected ConvoMem cases were eligible. LongMemEval candidate counts ranged from 38 to 62; LoCoMo from 19 to 32. Three LongMemEval and nine LoCoMo questions required more than five evidence sessions and remained in the denominator. Duplicate LongMemEval distractor IDs were retained as distinct positional candidates; no gold session ID was duplicated.
+
+The repository was dirty with concurrent unrelated application work during the run; `run.json` discloses that state. The evaluation harness and production ranker had already been committed, and the exact evaluated binary SHA-256 is recorded. The persisted prediction files independently recompute both hit counts and macro averages. The dataset files remain outside Git.

@@ -1,0 +1,78 @@
+{
+  "datasets": {
+    "longmemeval": {
+      "evaluated": 470,
+      "eligible": 470,
+      "excluded": {
+        "abstention": 30
+      },
+      "categories": {
+        "single-session-user": 64,
+        "multi-session": 121,
+        "single-session-preference": 30,
+        "temporal-reasoning": 127,
+        "knowledge-update": 72,
+        "single-session-assistant": 56
+      },
+      "context_sizes": {},
+      "recall_any_at_5": 0.9702127659574468,
+      "recall_all_at_5": 0.8297872340425532,
+      "mean_evidence_recall_at_5": 0.913617021276596,
+      "any_hits": 456,
+      "all_hits": 390,
+      "seconds": 6.26,
+      "scope": "All LongMemEval-S cleaned questions with resolvable evidence, excluding 30 abstentions; session retrieval"
+    },
+    "locomo": {
+      "evaluated": 1438,
+      "eligible": 1438,
+      "excluded": {
+        "open_domain": 96,
+        "unresolved_evidence": 6,
+        "adversarial_abstention": 446
+      },
+      "categories": {
+        "2": 320,
+        "1": 278,
+        "4": 840
+      },
+      "context_sizes": {},
+      "recall_any_at_5": 0.9012517385257302,
+      "recall_all_at_5": 0.7906815020862309,
+      "mean_evidence_recall_at_5": 0.8448169856723403,
+      "any_hits": 1296,
+      "all_hits": 1137,
+      "seconds": 3.157,
+      "scope": "All ten histories; categories 1, 2, 4 with resolvable evidence; text-only session retrieval; excludes open-domain and adversarial questions"
+    },
+    "convomem": {
+      "evaluated": 462,
+      "eligible": 462,
+      "excluded": {},
+      "categories": {
+        "user_evidence/1_evidence": 462
+      },
+      "context_sizes": {
+        "50": 44,
+        "70": 110,
+        "100": 77,
+        "150": 77,
+        "200": 77,
+        "300": 77
+      },
+      "recall_any_at_5": 0.9437229437229437,
+      "recall_all_at_5": 0.9437229437229437,
+      "mean_evidence_recall_at_5": 0.9437229437229437,
+      "any_hits": 436,
+      "all_hits": 436,
+      "seconds": 12.85,
+      "scope": "Subset: user_evidence/1_evidence batch049 only, contexts 50-300; one SHA256-selected evidenceItem per source case using slice-convomem-v1:{case_index} modulo item count; not full ConvoMem"
+    }
+  },
+  "k": 5,
+  "official_qa": false,
+  "smoke": false,
+  "description": "Adapted session retrieval; ConvoMem subset; not answer accuracy or an official combined benchmark.",
+  "descriptive_macro_recall_any_at_5": 0.938395816068707,
+  "descriptive_macro_recall_all_at_5": 0.854730559950576
+}
